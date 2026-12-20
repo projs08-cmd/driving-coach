@@ -104,6 +104,7 @@ header h1 b{color:var(--acc)}
     <button id="bWord">격언<br>듣기</button>
     <button id="bWeather">날씨<br>듣기</button>
   </div>
+  <a id="toGas" href="../gaslog/" hidden>GasLog로 주유 기록하기 →</a>
 </section>
 
 <style>
@@ -112,9 +113,17 @@ header h1 b{color:var(--acc)}
 #wxTemp{font-size:calc(30px*var(--fs));font-weight:900;line-height:1}
 #wxDesc{font-weight:700;font-size:calc(15px*var(--fs))}
 #wxMore{font-size:calc(13px*var(--fs));color:var(--dim)}
+.wx>div:nth-child(2){flex:1}
+.gas{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;min-height:52px;padding:4px 8px;border-radius:12px;background:#2a1a18;border:1px solid #4a2320;color:var(--ink);text-decoration:none;line-height:1.15}
+.gas b{font-size:calc(18px*var(--fs));color:#ff6a4d}
+.gas small{font-size:calc(11px*var(--fs));color:var(--dim)}
+.gas.due{background:#ff3d2e;border-color:#ff3d2e}.gas.due b,.gas.due small{color:#fff}
+#toGas{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:8px;border-radius:14px;background:#ff3d2e;color:#fff;font-weight:900;text-decoration:none;font-size:calc(16px*var(--fs))}
+#toGas[hidden]{display:none}
 </style>
 <section class="card wx">
   <div id="wxTemp">–</div><div><div id="wxDesc">운전을 시작하면 날씨를 알려드려요</div><div id="wxMore"></div></div>
+  <a class="gas" id="gas" href="../gaslog/" hidden aria-label="GasLog 열기"><small id="gasK">주유 후</small><b id="gasD">–</b><small id="gasA"></small></a>
 </section>
 
 <style>
@@ -128,6 +137,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px}
 .lh{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .lh b{font-size:calc(14px*var(--fs))}
 .lh b span{color:var(--acc)}
+.lh[hidden]{display:none}
 #allBtn{min-height:36px;font-size:13px;border-radius:999px;padding:0 12px}
 #list{flex:1 1 0;min-height:0;overflow-y:auto}
 .songs{list-style:none;margin:6px 0 0;padding:0}
@@ -400,6 +410,40 @@ async function weatherText(){
 }
 const sayWeather=async()=>say(await weatherText());
 
+// ---- GasLog 연결 (같은 깃허브 주소 아래에 있으면 기록을 읽어요) ----
+function gasInfo(){
+  try{
+    const rows=JSON.parse(localStorage.getItem('fuel-log-v1')||'[]');if(!Array.isArray(rows))return null;
+    const ev=localStorage.getItem('gaslog.mode')==='ev';
+    const ds=rows.filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&!!r.ev===ev).map(r=>r.date).sort();
+    if(!ds.length)return null;
+    const p=x=>{const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d)};
+    const t=new Date();t.setHours(0,0,0,0);
+    const days=Math.max(0,Math.round((t-p(ds[ds.length-1]))/864e5));
+    const avg=ds.length>1?Math.round((p(ds[ds.length-1])-p(ds[0]))/864e5/(ds.length-1)):null;
+    return {ev,act:ev?'충전':'주유',days,avg};
+  }catch{return null}
+}
+function showGas(){
+  const g=gasInfo(),el=$('gas');
+  if(!g){el.hidden=true;return}
+  el.hidden=false;$('gasK').textContent=g.act+' 후';$('gasD').textContent=g.days?g.days+'일':'오늘';
+  $('gasA').textContent=g.avg?'평균 '+g.avg+'일':'';
+  el.classList.toggle('due',!!(g.avg&&g.days>=g.avg-1));
+  el.setAttribute('aria-label',`GasLog 열기, 마지막 ${g.act} 후 ${g.days}일`);
+}
+function gasText(){
+  const g=gasInfo();if(!g)return '';
+  const what=g.ev?'충전한':'기름 넣은',place=g.ev?'충전소':'주유소';
+  if(g.days===0)return g.ev?'오늘 충전하셨네요. 든든하게 출발해요.':'오늘 기름 넣으셨네요. 든든하게 출발해요.';
+  let t=`${what} 지 ${g.days}일 지났어요.`;
+  if(g.avg){const left=g.avg-g.days;
+    t+=left>2?` 평소 주기까지 약 ${left}일 남았어요.`:left>0?` 평소 주기 ${g.avg}일이 거의 됐어요. 가는 길에 ${place} 위치도 한번 봐 두세요.`:` 평소 주기 ${g.avg}일이 지났어요. 가는 길에 ${place}에 들러 보세요.`}
+  return t;
+}
+showGas();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')showGas()});
+
 // ---- 주행 ----
 let driving=false,t0=0,nextWord=0,nextWx=0,nextRest=0,tick=null,lock=null,lastWord=-1;
 const mins=()=>+$('every').value;
@@ -413,7 +457,7 @@ async function keepAwake(){try{lock=await navigator.wakeLock.request('screen');$
 document.addEventListener('visibilitychange',()=>{if(driving&&document.visibilityState==='visible')keepAwake()});
 
 async function start(){
-  driving=true;document.body.classList.add('driving');$('main').textContent='운전 종료';
+  driving=true;document.body.classList.add('driving');$('toGas').hidden=true;$('main').textContent='운전 종료';
   t0=Date.now();const now=t0;
   nextWord=mins()?now+mins()*60000:Infinity;nextWx=now+3600000;nextRest=now+7200000;
   $('status').textContent='운전 중 · 화면은 만지지 마세요';
@@ -421,6 +465,7 @@ async function start(){
   vroom();await new Promise(r=>setTimeout(r,1500));
   say(`${greet()} 드라이빙 코치가 함께할게요. 안전벨트 매셨죠?`);
   await sayWeather();
+  showGas();const gt=gasText();if(gt)say(gt);
   say(today());
   chain.then(()=>{if(driving)play()});
   tick=setInterval(()=>{
@@ -437,6 +482,7 @@ function stop(){
   if('speechSynthesis' in window)speechSynthesis.cancel();chain=Promise.resolve();
   say(`도착하셨네요. 총 ${h?h+'시간 ':''}${r}분 운전하셨어요. 오늘도 무사히 와 줘서 고마워요. 수고 많으셨어요.`);
   $('status').textContent='수고하셨어요 · 다음에 또 만나요';
+  $('toGas').hidden=false;
   try{lock&&lock.release()}catch{};lock=null;$('wake').textContent='대기 중';
 }
 $('openSet').onclick=()=>$('set').classList.add('open');
