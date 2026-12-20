@@ -158,6 +158,11 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px}
 .songs .del{flex:none;width:40px;height:40px;min-height:40px;border-radius:50%;background:none;border:0;color:var(--dim);font-size:22px;font-weight:400;padding:0}
 .songs .del:hover{background:#2c3038;color:var(--ink)}
 .big li{padding:8px 4px 8px 10px;margin-bottom:6px}
+.songs .ed{font-size:18px}
+.big .ds{display:block;margin-top:2px;font-weight:400;color:var(--dim);font-size:calc(13px*var(--fs));white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#descTxt{width:100%;min-height:120px;border-radius:12px;background:var(--bg);border:1px solid var(--line);padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+#descSheet{z-index:11}
+.pri{background:var(--acc);border-color:var(--acc);color:#121417}
 .big .no{width:36px;height:36px;font-size:15px}
 .big .nm b{font-size:calc(17px*var(--fs));white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .big .nm small{font-size:calc(13px*var(--fs))}
@@ -187,6 +192,14 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
 .note{font-size:calc(13px*var(--fs));color:var(--dim);margin:14px 0 0;line-height:1.6}
 </style>
+<div class="sheet" id="descSheet" role="dialog" aria-label="곡 설명 쓰기">
+ <div class="panel">
+  <h2><span>곡 설명</span> <button id="descCancel">닫기</button></h2>
+  <p class="note" style="margin:6px 0 8px"><b id="descName" style="color:var(--acc)"></b> — 곡이 시작될 때 이 설명을 읽어 드려요.</p>
+  <textarea id="descTxt" maxlength="400" placeholder="예: 비 오는 날 국도를 달리며 만든 곡이에요. 잔잔하게 시작해서 후렴에서 시원하게 터져요."></textarea>
+  <div class="two"><button id="descListen">미리 듣기</button><button id="descSave" class="pri">저장</button></div>
+ </div>
+</div>
 <div class="sheet" id="songSheet" role="dialog" aria-label="내 곡 목록">
  <div class="panel">
   <h2><span>내 곡 목록 · <span id="cnt2">0</span>곡</span> <button id="closeSongs">닫기</button></h2>
@@ -206,6 +219,8 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
     </select></div>
   <div class="row"><label for="every">격언 간격</label>
     <select id="every"><option value="10">10분마다</option><option value="15">15분마다</option><option value="20">20분마다</option><option value="30">30분마다</option><option value="0">끄기</option></select></div>
+  <div class="row"><label for="intro">곡 소개</label>
+    <select id="intro"><option value="on">곡이 시작될 때 소개하기</option><option value="off">소개하지 않기</option></select></div>
   <div class="row"><label for="rate">말 빠르기</label>
     <select id="rate"><option value="0.9">천천히</option><option value="1">보통</option><option value="1.15">빠르게</option></select></div>
   <div class="two"><button id="test">목소리 들어보기</button><button id="clear">곡 모두 지우기</button></div>
@@ -249,7 +264,7 @@ const WX=c=>c===0?'맑음':c<=2?'구름 조금':c===3?'흐림':c<=48?'안개':c<
 
 // ---- 설정 저장 ----
 const store={get(k,d){try{return localStorage.getItem('dc_'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('dc_'+k,v)}catch{}}};
-for(const [id,d] of [['city','here'],['every','15'],['rate','1'],['vol','0.8']]){$(id).value=store.get(id,d);$(id).addEventListener('change',()=>store.set(id,$(id).value))}
+for(const [id,d] of [['intro','on'],['city','here'],['every','15'],['rate','1'],['vol','0.8']]){$(id).value=store.get(id,d);$(id).addEventListener('change',()=>store.set(id,$(id).value))}
 
 const FS=[0.76,0.88,1,1.15,1.32],FSL=['아주 작게','더 작게','원래대로','조금 더 크게','아주 크게'];
 let fz=+store.get('fsz','2');if(!(fz>=0&&fz<=4))fz=2;
@@ -309,25 +324,43 @@ let ducked=false;
 function duck(on){
   ducked=on;
   if(canVol){audio.volume=on?+$('vol').value*.2:+$('vol').value}
-  else if(on){audio.pause()}else if(wantPlay&&songs.length){audio.play().catch(()=>{})}
+  else if(on){audio.pause()}else if(wantPlay&&songs.length&&introFor===audio.src){audio.play().catch(()=>{})}
 }
 function load(i){
   if(!songs.length)return;idx=(i+songs.length)%songs.length;
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(songs[idx].blob);audio.src=url;
   $('song').textContent=`${idx+1}. ${songs[idx].name}`;document.querySelectorAll('.songs').forEach(ol=>[...ol.children].forEach((li,j)=>li.classList.toggle('on',j===idx)));
 }
-function play(){if(!songs.length){$('song').textContent='곡이 없어요 · 곡 불러오기를 눌러 주세요';return}wantPlay=true;if(!audio.src)load(idx);if(!ducked||canVol)audio.play().catch(()=>{});$('play').textContent='일시정지'}
+let introFor=null;
+const introOn=()=>$('intro').value!=='off';
+function introText(sg){
+  let t=`이번 곡은 ${sg.name}입니다.`;
+  if(sg.desc&&sg.desc.trim())t+=' '+sg.desc.trim();
+  else if(sg.dur>0)t+=` ${Math.floor(sg.dur/60)?Math.floor(sg.dur/60)+'분 ':''}${Math.round(sg.dur%60)}초짜리 곡이에요.`;
+  return t;
+}
+function playCur(){
+  if(!wantPlay||!audio.src)return;
+  if(introOn()&&introFor!==audio.src){
+    introFor=audio.src;const src=audio.src;audio.pause();
+    say(introText(songs[idx])).then(()=>{if(wantPlay&&audio.src===src)audio.play().catch(()=>{})});
+    return;
+  }
+  if(!ducked||canVol)audio.play().catch(()=>{});
+}
+function play(){if(!songs.length){$('song').textContent='곡이 없어요 · 곡 불러오기를 눌러 주세요';return}wantPlay=true;if(!audio.src)load(idx);playCur();$('play').textContent='일시정지'}
 function pause(){wantPlay=false;audio.pause();$('play').textContent='재생'}
-audio.addEventListener('ended',()=>{load(idx+1);if(wantPlay)audio.play().catch(()=>{})});
+audio.addEventListener('ended',()=>{load(idx+1);playCur()});
 $('play').onclick=()=>wantPlay?pause():play();
-$('next').onclick=()=>{load(idx+1);if(wantPlay)audio.play().catch(()=>{})};
-$('prev').onclick=()=>{load(idx-1);if(wantPlay)audio.play().catch(()=>{})};
+$('next').onclick=()=>{load(idx+1);playCur()};
+$('prev').onclick=()=>{load(idx-1);playCur()};
 
 // 노래 저장 (IndexedDB)
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('drivingCoach',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function dbAll(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])})}catch{return[]}}
 async function dbAdd(list){try{const db=await idb();const tx=db.transaction('songs','readwrite');list.forEach(s=>{const q=tx.objectStore('songs').add(s);q.onsuccess=()=>{s.id=q.result}});await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
 async function dbClear(){try{const db=await idb();const tx=db.transaction('songs','readwrite');tx.objectStore('songs').clear();await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
+async function dbPut(sg){try{const db=await idb();const tx=db.transaction('songs','readwrite');const q=tx.objectStore('songs').put(sg);q.onsuccess=()=>{sg.id=q.result};await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
 async function dbDel(id){try{const db=await idb();const tx=db.transaction('songs','readwrite');tx.objectStore('songs').delete(id);await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
 const mmss=d=>d>0&&isFinite(d)?`${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`:'';
 let measuring=false;
@@ -349,12 +382,16 @@ function fill(ol){
     const b=document.createElement('b');b.textContent=s.name;
     const sm=document.createElement('small');sm.textContent=[i===idx&&audio.src?(wantPlay?'재생 중':'선택됨'):'',mmss(s.dur)].filter(Boolean).join(' · ')||' ';
     nm.append(b,sm);nm.setAttribute('aria-label',`${i+1}번 ${s.name} 재생`);
+    if(ol.id==='listBig'){const ds=document.createElement('small');ds.className='ds';ds.textContent=s.desc&&s.desc.trim()?s.desc:'설명 없음 · ✎를 눌러 적어 보세요';nm.appendChild(ds)}
+    else if(s.desc&&s.desc.trim())sm.textContent=(sm.textContent.trim()?sm.textContent+' · ':'')+'설명 있음';
+    const ed=document.createElement('button');ed.className='del ed';ed.textContent='✎';ed.setAttribute('aria-label',`${s.name} 설명 쓰기`);
+    ed.onclick=()=>openDesc(i);
     nm.onclick=()=>{load(i);play();renderList()};
     const del=document.createElement('button');del.className='del';del.textContent='×';del.setAttribute('aria-label',`${s.name} 삭제`);
     del.onclick=()=>{const cur=i===idx;songs.splice(i,1);if(s.id!=null)dbDel(s.id);
-      if(i<idx)idx--;if(cur){audio.removeAttribute('src');if(songs.length){load(idx);if(wantPlay)audio.play().catch(()=>{})}else pause()}
+      if(i<idx)idx--;if(cur){audio.removeAttribute('src');if(songs.length){load(idx);playCur()}else pause()}
       renderList()};
-    li.append(no,nm,del);ol.appendChild(li);
+    li.append(no,nm,ed,del);ol.appendChild(li);
   });
 }
 function renderList(){
@@ -369,6 +406,13 @@ function renderList(){
 }
 audio.addEventListener('play',()=>{document.body.classList.add('playing');renderList()});
 audio.addEventListener('pause',()=>{document.body.classList.remove('playing');renderList()});
+let descI=-1;
+function openDesc(i){descI=i;$('descName').textContent=songs[i].name;$('descTxt').value=songs[i].desc||'';$('descSheet').classList.add('open');setTimeout(()=>$('descTxt').focus(),50)}
+const closeDesc=()=>{$('descSheet').classList.remove('open');descI=-1};
+$('descSave').onclick=()=>{const sg=songs[descI];if(sg){sg.desc=$('descTxt').value.trim().slice(0,400);dbPut(sg);if(descI===idx)introFor=null}closeDesc();renderList()};
+$('descCancel').onclick=closeDesc;
+$('descListen').onclick=()=>{const sg=songs[descI];if(sg)say(introText({...sg,desc:$('descTxt').value}))};
+$('descSheet').addEventListener('click',e=>{if(e.target.id==='descSheet')closeDesc()});
 $('allBtn').onclick=()=>$('songSheet').classList.add('open');
 $('closeSongs').onclick=()=>$('songSheet').classList.remove('open');
 $('songSheet').addEventListener('click',e=>{if(e.target.id==='songSheet')$('songSheet').classList.remove('open')});
