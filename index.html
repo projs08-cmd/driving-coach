@@ -206,14 +206,21 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
 #bye .bb{display:grid;gap:10px;width:min(320px,100%);margin-top:8px}
 #bye .bb a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:#ff3d2e;color:#fff;font-weight:900;text-decoration:none}
 #byeAgain{min-height:52px;border-radius:14px}
+#byeExit{min-height:60px;border-radius:16px;background:var(--acc);border-color:var(--acc);color:#121417;font-size:calc(20px*var(--fs));font-weight:900}
+#byeCar.go{animation:goaway 1.4s cubic-bezier(.5,0,.9,.4) forwards}
+@keyframes goaway{0%{transform:translateX(0)}12%{transform:translateX(-12px)}100%{transform:translateX(120vw)}}
+#gone{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#000;color:var(--dim)}
+#gone.open{display:flex}
+#gone b{color:var(--ink);font-size:calc(22px*var(--fs))}
 </style>
 <div id="bye" role="dialog" aria-label="운전 종료">
-  <svg viewBox="0 0 120 44" aria-hidden="true"><ellipse cx="60" cy="41" rx="54" ry="3" fill="#000" opacity=".45"/><path d="M2 18 H17 V20.5 H2 Z M9 20.5 V25 H12 V20.5 Z" fill="#a82424"/><path d="M3 33 L5 26 L30 22.5 L47 15 L71 14 L91 21.5 L113 24.5 Q119 26.5 117 33 Z" fill="#e23b3b"/><path d="M50 17 L70 16.3 L85 22 L44 22.6 Z" fill="#1b2a38"/><path d="M8 28 L114 28" stroke="#f5c518" stroke-width="1.6"/><circle cx="30" cy="32" r="9" fill="#111"/><circle cx="30" cy="32" r="5" fill="#8a9099"/><circle cx="93" cy="32" r="9" fill="#111"/><circle cx="93" cy="32" r="5" fill="#8a9099"/></svg>
+  <svg id="byeCar" viewBox="0 0 120 44" aria-hidden="true"><ellipse cx="60" cy="41" rx="54" ry="3" fill="#000" opacity=".45"/><path d="M2 18 H17 V20.5 H2 Z M9 20.5 V25 H12 V20.5 Z" fill="#a82424"/><path d="M3 33 L5 26 L30 22.5 L47 15 L71 14 L91 21.5 L113 24.5 Q119 26.5 117 33 Z" fill="#e23b3b"/><path d="M50 17 L70 16.3 L85 22 L44 22.6 Z" fill="#1b2a38"/><path d="M8 28 L114 28" stroke="#f5c518" stroke-width="1.6"/><circle cx="30" cy="32" r="9" fill="#111"/><circle cx="30" cy="32" r="5" fill="#8a9099"/><circle cx="93" cy="32" r="9" fill="#111"/><circle cx="93" cy="32" r="5" fill="#8a9099"/></svg>
   <h2>수고하셨어요</h2>
   <div id="byeTime"></div>
   <p id="byeHow"></p>
-  <div class="bb"><a href="../gaslog/">GasLog로 주유 기록하기</a><button id="byeAgain">다시 운전하기</button></div>
+  <div class="bb"><button id="byeExit">앱 종료</button><a href="../gaslog/">GasLog로 주유 기록하기</a><button id="byeAgain">다시 운전하기</button></div>
 </div>
+<div id="gone" role="dialog" aria-label="앱 종료됨"><b>드라이빙 코치를 마쳤어요</b><span id="goneHow"></span><small style="margin-top:24px;font-size:13px;opacity:.7">다시 쓰려면 화면을 누르세요</small></div>
 <div class="sheet" id="descSheet" role="dialog" aria-label="곡 설명 쓰기">
  <div class="panel">
   <h2><span>곡 설명</span> <button id="descCancel">닫기</button></h2>
@@ -576,6 +583,23 @@ function stop(){
   chain.then(()=>{try{window.close()}catch{}});
 }
 $('byeAgain').onclick=()=>$('bye').classList.remove('open');
+$('gone').onclick=()=>location.reload();
+$('byeExit').onclick=()=>{
+  $('byeExit').disabled=true;
+  try{speechSynthesis.cancel()}catch{}chain=Promise.resolve();
+  pause();clearInterval(tick);
+  vroom();$('byeCar').classList.add('go');
+  setTimeout(()=>{
+    try{audio.removeAttribute('src');audio.load()}catch{}
+    try{ac&&ac.close()}catch{}
+    try{window.close()}catch{}
+    setTimeout(()=>{ // 브라우저가 창 닫기를 막으면, 모든 동작을 멈춘 검은 종료 화면을 보여 줘요
+      $('goneHow').textContent=$('byeHow').textContent;
+      $('gone').classList.add('open');$('bye').classList.remove('open');
+      $('byeExit').disabled=false;$('byeCar').classList.remove('go');
+    },300);
+  },1700);
+};
 addEventListener('pagehide',()=>{if(driving){driving=false;clearInterval(tick);pause();try{speechSynthesis.cancel()}catch{}}});
 $('openSet').onclick=()=>$('set').classList.add('open');
 $('closeSet').onclick=()=>$('set').classList.remove('open');
