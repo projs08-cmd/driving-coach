@@ -196,6 +196,24 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
 .note{font-size:calc(13px*var(--fs));color:var(--dim);margin:14px 0 0;line-height:1.6}
 </style>
+<style>
+#bye{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 35%,#262a31,#0d0f12 70%)}
+#bye.open{display:flex}
+#bye svg{width:min(220px,60vw);height:auto}
+#bye h2{margin:0;font-size:calc(28px*var(--fs));font-weight:900}
+#byeTime{font-size:calc(20px*var(--fs));color:var(--acc);font-weight:700}
+#byeHow{margin:0;font-size:calc(16px*var(--fs));color:var(--dim);max-width:22em}
+#bye .bb{display:grid;gap:10px;width:min(320px,100%);margin-top:8px}
+#bye .bb a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:#ff3d2e;color:#fff;font-weight:900;text-decoration:none}
+#byeAgain{min-height:52px;border-radius:14px}
+</style>
+<div id="bye" role="dialog" aria-label="운전 종료">
+  <svg viewBox="0 0 120 44" aria-hidden="true"><ellipse cx="60" cy="41" rx="54" ry="3" fill="#000" opacity=".45"/><path d="M2 18 H17 V20.5 H2 Z M9 20.5 V25 H12 V20.5 Z" fill="#a82424"/><path d="M3 33 L5 26 L30 22.5 L47 15 L71 14 L91 21.5 L113 24.5 Q119 26.5 117 33 Z" fill="#e23b3b"/><path d="M50 17 L70 16.3 L85 22 L44 22.6 Z" fill="#1b2a38"/><path d="M8 28 L114 28" stroke="#f5c518" stroke-width="1.6"/><circle cx="30" cy="32" r="9" fill="#111"/><circle cx="30" cy="32" r="5" fill="#8a9099"/><circle cx="93" cy="32" r="9" fill="#111"/><circle cx="93" cy="32" r="5" fill="#8a9099"/></svg>
+  <h2>수고하셨어요</h2>
+  <div id="byeTime"></div>
+  <p id="byeHow"></p>
+  <div class="bb"><a href="../gaslog/">GasLog로 주유 기록하기</a><button id="byeAgain">다시 운전하기</button></div>
+</div>
 <div class="sheet" id="descSheet" role="dialog" aria-label="곡 설명 쓰기">
  <div class="panel">
   <h2><span>곡 설명</span> <button id="descCancel">닫기</button></h2>
@@ -362,9 +380,11 @@ $('prev').onclick=()=>{load(idx-1);playCur()};
 // 노래 저장 (IndexedDB)
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('drivingCoach',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function dbAll(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])})}catch{return[]}}
-async function dbAdd(list){try{const db=await idb();const tx=db.transaction('songs','readwrite');list.forEach(s=>{const q=tx.objectStore('songs').add(s);q.onsuccess=()=>{s.id=q.result}});await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
+// 곡은 파일 자체가 아니라 '파일 내용(데이터)'으로 저장해요. 그래야 앱을 닫았다 열어도 곡이 남아 있어요.
+const rec=sg=>{const o={name:sg.name,type:sg.type||'audio/mpeg',data:sg.data};if(sg.id!=null)o.id=sg.id;if(sg.desc)o.desc=sg.desc;return o};
+async function dbAdd(list){try{const db=await idb();const tx=db.transaction('songs','readwrite');list.forEach(sg=>{const q=tx.objectStore('songs').add(rec(sg));q.onsuccess=()=>{sg.id=q.result}});return await new Promise(r=>{tx.oncomplete=()=>r(true);tx.onerror=()=>r(false);tx.onabort=()=>r(false)})}catch{return false}}
 async function dbClear(){try{const db=await idb();const tx=db.transaction('songs','readwrite');tx.objectStore('songs').clear();await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
-async function dbPut(sg){try{const db=await idb();const tx=db.transaction('songs','readwrite');const q=tx.objectStore('songs').put(sg);q.onsuccess=()=>{sg.id=q.result};await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
+async function dbPut(sg){try{const db=await idb();const tx=db.transaction('songs','readwrite');const q=tx.objectStore('songs').put(rec(sg));q.onsuccess=()=>{sg.id=q.result};await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
 async function dbDel(id){try{const db=await idb();const tx=db.transaction('songs','readwrite');tx.objectStore('songs').delete(id);await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
 const mmss=d=>d>0&&isFinite(d)?`${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`:'';
 let measuring=false;
@@ -421,11 +441,28 @@ $('allBtn').onclick=()=>$('songSheet').classList.add('open');
 $('closeSongs').onclick=()=>$('songSheet').classList.remove('open');
 $('songSheet').addEventListener('click',e=>{if(e.target.id==='songSheet')$('songSheet').classList.remove('open')});
 $('files').addEventListener('change',async e=>{
-  const add=[...e.target.files].map(f=>({name:f.name.replace(/\.[^.]+$/,''),blob:f}));
-  songs.push(...add);renderList();await dbAdd(add);e.target.value='';
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+  $('song').textContent='곡을 저장하는 중이에요…';
+  const add=[];
+  for(const f of files){try{const data=await f.arrayBuffer();const type=f.type||'audio/mpeg';add.push({name:f.name.replace(/\.[^.]+$/,''),type,data,blob:new Blob([data],{type})})}catch{}}
+  songs.push(...add);renderList();
+  const ok=await dbAdd(add);
+  $('song').textContent=ok?`${add.length}곡을 저장했어요 · 앱을 닫아도 남아 있어요`:'곡을 휴대폰에 저장하지 못했어요 · 저장 공간을 확인해 주세요';
 });
 $('clear').onclick=async()=>{pause();songs=[];audio.removeAttribute('src');await dbClear();renderList()};
-dbAll().then(s=>{songs=s;renderList()});
+(async()=>{
+  const rows=await dbAll();let lost=0;const ok=[];
+  for(const r of rows){
+    try{
+      if(!r.data&&r.blob){r.data=await r.blob.arrayBuffer();r.type=r.blob.type||'audio/mpeg';delete r.blob;dbPut(r)}
+      if(!r.data)throw 0;
+      r.blob=new Blob([r.data],{type:r.type||'audio/mpeg'});ok.push(r);
+    }catch{lost++;if(r.id!=null)dbDel(r.id)}
+  }
+  songs=ok;renderList();
+  if(lost)$('song').textContent=`예전에 불러온 곡 ${lost}개를 읽지 못했어요 · 한 번만 다시 불러와 주세요`;
+})();
 
 // ---- 날씨 ----
 function where(){
@@ -532,7 +569,14 @@ function stop(){
   $('status').textContent='수고하셨어요 · 다음에 또 만나요';
   $('toGas').hidden=false;
   try{lock&&lock.release()}catch{};lock=null;$('wake').textContent='대기 중';
+  $('byeTime').textContent=`오늘 운전 ${h?h+'시간 ':''}${r}분`;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  $('byeHow').textContent=ios?'화면 아래쪽에서 위로 밀어 올리면 앱이 닫혀요.':'휴대폰의 뒤로가기 버튼을 한 번 누르면 앱이 닫혀요.';
+  $('bye').classList.add('open');
+  chain.then(()=>{try{window.close()}catch{}});
 }
+$('byeAgain').onclick=()=>$('bye').classList.remove('open');
+addEventListener('pagehide',()=>{if(driving){driving=false;clearInterval(tick);pause();try{speechSynthesis.cancel()}catch{}}});
 $('openSet').onclick=()=>$('set').classList.add('open');
 $('closeSet').onclick=()=>$('set').classList.remove('open');
 $('set').addEventListener('click',e=>{if(e.target.id==='set')$('set').classList.remove('open')});
