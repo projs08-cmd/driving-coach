@@ -132,6 +132,7 @@ header h1 b{color:var(--acc)}
 .ctl{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.4fr);gap:8px;margin:8px 0 4px}
 .file{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;border:1px dashed var(--acc);color:var(--acc);font-weight:700;font-size:calc(14px*var(--fs));line-height:1.2;text-align:center;cursor:pointer}
 .file input{display:none}
+.file.busy{opacity:.5;pointer-events:none}
 .vol{flex:none;display:flex;align-items:center;gap:10px;font-size:calc(13px*var(--fs));color:var(--dim)}
 input[type=range]{flex:1;accent-color:var(--acc);height:28px}
 .lh{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
@@ -355,10 +356,18 @@ function duck(on){
   if(canVol){audio.volume=on?+$('vol').value*.2:+$('vol').value}
   else if(on){audio.pause()}else if(wantPlay&&songs.length&&introFor===audio.src){audio.play().catch(()=>{})}
 }
-function load(i){
-  if(!songs.length)return;idx=(i+songs.length)%songs.length;
-  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(songs[idx].blob);audio.src=url;
-  $('song').textContent=`${idx+1}. ${songs[idx].name}`;document.querySelectorAll('.songs').forEach(ol=>[...ol.children].forEach((li,j)=>li.classList.toggle('on',j===idx)));
+let loadSeq=0,sel=false;
+function mark(){document.querySelectorAll('.songs').forEach(ol=>[...ol.children].forEach((li,j)=>li.classList.toggle('on',sel&&j===idx)))}
+// 곡 하나만 그때그때 꺼내 와요. 90곡이 있어도 메모리에는 지금 곡 하나만 올라가요.
+async function load(i){
+  if(!songs.length)return;idx=(i+songs.length)%songs.length;sel=true;
+  const my=++loadSeq,sg=songs[idx];
+  $('song').textContent=`${idx+1}. ${sg.name}`;mark();
+  try{
+    const r=await getData(sg.id);if(my!==loadSeq)return;
+    if(!r||!r.data)throw 0;
+    if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob([r.data],{type:sg.type||'audio/mpeg'}));audio.src=url;
+  }catch{if(my===loadSeq)$('song').textContent=`${idx+1}. ${sg.name} · 이 곡을 읽지 못했어요`}
 }
 let introFor=null;
 const introOn=()=>$('intro').value!=='off';
@@ -377,98 +386,114 @@ function playCur(){
   }
   if(!ducked||canVol)audio.play().catch(()=>{});
 }
-function play(){if(!songs.length){$('song').textContent='곡이 없어요 · 곡 불러오기를 눌러 주세요';return}wantPlay=true;if(!audio.src)load(idx);playCur();$('play').textContent='일시정지'}
+async function play(){if(!songs.length){$('song').textContent='곡이 없어요 · 곡 불러오기를 눌러 주세요';return}wantPlay=true;$('play').textContent='일시정지';if(!audio.src)await load(idx);playCur()}
 function pause(){wantPlay=false;audio.pause();$('play').textContent='재생'}
-audio.addEventListener('ended',()=>{load(idx+1);playCur()});
+audio.addEventListener('ended',async()=>{await load(idx+1);playCur()});
 $('play').onclick=()=>wantPlay?pause():play();
-$('next').onclick=()=>{load(idx+1);playCur()};
-$('prev').onclick=()=>{load(idx-1);playCur()};
+$('next').onclick=async()=>{await load(idx+1);playCur()};
+$('prev').onclick=async()=>{await load(idx-1);playCur()};
+// 아이폰: 첫 터치 때 재생 권한을 미리 받아 두어요
+document.addEventListener('pointerdown',()=>{if(audio.src&&audio.paused&&!wantPlay){audio.muted=true;audio.play().then(()=>{audio.pause();audio.muted=false}).catch(()=>{audio.muted=false})}},{capture:true,once:true});
+audio.addEventListener('loadedmetadata',()=>{const sg=songs[idx];if(sg&&sg.dur==null&&isFinite(audio.duration)){sg.dur=audio.duration;putMeta(sg);renderList()}});
 
-// 노래 저장 (IndexedDB)
-const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('drivingCoach',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-async function dbAll(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])})}catch{return[]}}
-// 곡은 파일 자체가 아니라 '파일 내용(데이터)'으로 저장해요. 그래야 앱을 닫았다 열어도 곡이 남아 있어요.
-const rec=sg=>{const o={name:sg.name,type:sg.type||'audio/mpeg',data:sg.data};if(sg.id!=null)o.id=sg.id;if(sg.desc)o.desc=sg.desc;return o};
-async function dbAdd(list){try{const db=await idb();const tx=db.transaction('songs','readwrite');list.forEach(sg=>{const q=tx.objectStore('songs').add(rec(sg));q.onsuccess=()=>{sg.id=q.result}});return await new Promise(r=>{tx.oncomplete=()=>r(true);tx.onerror=()=>r(false);tx.onabort=()=>r(false)})}catch{return false}}
-async function dbClear(){try{const db=await idb();const tx=db.transaction('songs','readwrite');tx.objectStore('songs').clear();await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
-async function dbPut(sg){try{const db=await idb();const tx=db.transaction('songs','readwrite');const q=tx.objectStore('songs').put(rec(sg));q.onsuccess=()=>{sg.id=q.result};await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
-async function dbDel(id){try{const db=await idb();const tx=db.transaction('songs','readwrite');tx.objectStore('songs').delete(id);await new Promise(r=>{tx.oncomplete=r;tx.onerror=r})}catch{}}
-const mmss=d=>d>0&&isFinite(d)?`${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`:'';
-let measuring=false;
-function measure(){
-  if(measuring)return;const s=songs.find(x=>x.dur==null&&x.blob);if(!s)return;measuring=true;
-  const a=new Audio(),u=URL.createObjectURL(s.blob);a.preload='metadata';
-  const done=d=>{s.dur=d;URL.revokeObjectURL(u);measuring=false;renderList()};
-  a.onloadedmetadata=()=>done(a.duration);a.onerror=()=>done(0);setTimeout(()=>{if(s.dur==null)done(0)},8000);a.src=u;
+// 곡 저장 (IndexedDB) — 곡 정보(meta)와 음악 데이터(audio)를 따로 저장해요
+const idb=()=>new Promise((res,rej)=>{
+  const r=indexedDB.open('drivingCoach',2);
+  r.onupgradeneeded=e=>{
+    const db=r.result,tx=r.transaction;
+    if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta',{keyPath:'id',autoIncrement:true});
+    if(!db.objectStoreNames.contains('audio'))db.createObjectStore('audio',{keyPath:'id'});
+    if(db.objectStoreNames.contains('songs')){ // 예전 방식으로 저장된 곡 옮기기
+      const old=tx.objectStore('songs'),m=tx.objectStore('meta'),au=tx.objectStore('audio');
+      old.openCursor().onsuccess=ev=>{const c=ev.target.result;
+        if(c){const v=c.value;if(v.data){m.put({id:v.id,name:v.name,type:v.type||'audio/mpeg',desc:v.desc||''});au.put({id:v.id,data:v.data})}c.continue()}
+        else db.deleteObjectStore('songs')};
+    }
+  };
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+});
+const done=tx=>new Promise((res,rej)=>{tx.oncomplete=()=>res(true);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)});
+async function metaAll(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('meta').objectStore('meta').getAll();q.onsuccess=()=>r(q.result.sort((a,b)=>a.id-b.id));q.onerror=()=>r([])})}catch{return[]}}
+async function getData(id){const db=await idb();return await new Promise((r,j)=>{const q=db.transaction('audio').objectStore('audio').get(id);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})}
+async function addSong(f){
+  const data=await f.arrayBuffer();const db=await idb();
+  const tx=db.transaction(['meta','audio'],'readwrite');const sg={name:f.name.replace(/\.[^.]+$/,''),type:f.type||'audio/mpeg',desc:''};
+  const q=tx.objectStore('meta').add(sg);q.onsuccess=()=>{sg.id=q.result;tx.objectStore('audio').put({id:sg.id,data})};
+  await done(tx);return sg;
 }
+const metaRec=sg=>{const o={id:sg.id,name:sg.name,type:sg.type||'audio/mpeg',desc:sg.desc||''};if(sg.dur!=null)o.dur=sg.dur;return o};
+async function putMeta(sg){try{const db=await idb();const tx=db.transaction('meta','readwrite');tx.objectStore('meta').put(metaRec(sg));await done(tx)}catch{}}
+async function dbDel(id){try{const db=await idb();const tx=db.transaction(['meta','audio'],'readwrite');tx.objectStore('meta').delete(id);tx.objectStore('audio').delete(id);await done(tx)}catch{}}
+async function dbClear(){try{const db=await idb();const tx=db.transaction(['meta','audio'],'readwrite');tx.objectStore('meta').clear();tx.objectStore('audio').clear();await done(tx)}catch{}}
+const mmss=d=>d>0&&isFinite(d)?`${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`:'';
 function fill(ol){
-  ol.textContent='';
+  const frag=document.createDocumentFragment();
   songs.forEach((s,i)=>{
-    const li=document.createElement('li');if(i===idx&&audio.src)li.className='on';
+    const li=document.createElement('li');if(sel&&i===idx)li.className='on';
     const no=document.createElement('span');no.className='no';
     const n=document.createElement('span');n.className='n';n.textContent=i+1;
     const eq=document.createElement('span');eq.className='eq';eq.innerHTML='<i></i><i></i><i></i>';
     no.append(n,eq);
     const nm=document.createElement('button');nm.className='nm';
     const b=document.createElement('b');b.textContent=s.name;
-    const sm=document.createElement('small');sm.textContent=[i===idx&&audio.src?(wantPlay?'재생 중':'선택됨'):'',mmss(s.dur)].filter(Boolean).join(' · ')||' ';
+    const sm=document.createElement('small');sm.textContent=[sel&&i===idx?(wantPlay?'재생 중':'선택됨'):'',mmss(s.dur)].filter(Boolean).join(' · ')||' ';
     nm.append(b,sm);nm.setAttribute('aria-label',`${i+1}번 ${s.name} 재생`);
     if(ol.id==='listBig'){const ds=document.createElement('small');ds.className='ds';ds.textContent=s.desc&&s.desc.trim()?s.desc:'설명 없음 · ✎를 눌러 적어 보세요';nm.appendChild(ds)}
     else if(s.desc&&s.desc.trim())sm.textContent=(sm.textContent.trim()?sm.textContent+' · ':'')+'설명 있음';
     const ed=document.createElement('button');ed.className='del ed';ed.textContent='✎';ed.setAttribute('aria-label',`${s.name} 설명 쓰기`);
     ed.onclick=()=>openDesc(i);
-    nm.onclick=()=>{load(i);play();renderList()};
+    nm.onclick=async()=>{wantPlay=true;$('play').textContent='일시정지';await load(i);playCur();renderList()};
     const del=document.createElement('button');del.className='del';del.textContent='×';del.setAttribute('aria-label',`${s.name} 삭제`);
-    del.onclick=()=>{const cur=i===idx;songs.splice(i,1);if(s.id!=null)dbDel(s.id);
-      if(i<idx)idx--;if(cur){audio.removeAttribute('src');if(songs.length){load(idx);playCur()}else pause()}
+    del.onclick=async()=>{const cur=i===idx;songs.splice(i,1);if(s.id!=null)dbDel(s.id);
+      if(i<idx)idx--;
+      if(cur){audio.removeAttribute('src');sel=false;if(songs.length){await load(Math.min(idx,songs.length-1));playCur()}else pause()}
       renderList()};
-    li.append(no,nm,ed,del);ol.appendChild(li);
+    li.append(no,nm,ed,del);frag.appendChild(li);
   });
+  ol.textContent='';ol.appendChild(frag);
 }
 function renderList(){
-  if(songs.length&&!audio.src)load(Math.min(idx,songs.length-1));
-  fill($('list'));fill($('listBig'));
+  fill($('list'));if($('songSheet').classList.contains('open'))fill($('listBig'));
   $('cnt').textContent=$('cnt2').textContent=songs.length;
   $('lh').hidden=!songs.length;
   $('empty').style.display=songs.length?'none':'';
   if(!songs.length){$('song').textContent='곡이 없어요 · 곡 불러오기를 눌러 주세요';$('songSheet').classList.remove('open')}
   const on=$('list').querySelector('li.on');if(on)on.scrollIntoView({block:'nearest'});
-  measure();
 }
 audio.addEventListener('play',()=>{document.body.classList.add('playing');renderList()});
 audio.addEventListener('pause',()=>{document.body.classList.remove('playing');renderList()});
 let descI=-1;
 function openDesc(i){descI=i;$('descName').textContent=songs[i].name;$('descTxt').value=songs[i].desc||'';$('descSheet').classList.add('open');setTimeout(()=>$('descTxt').focus(),50)}
 const closeDesc=()=>{$('descSheet').classList.remove('open');descI=-1};
-$('descSave').onclick=()=>{const sg=songs[descI];if(sg){sg.desc=$('descTxt').value.trim().slice(0,400);dbPut(sg);if(descI===idx)introFor=null}closeDesc();renderList()};
+$('descSave').onclick=()=>{const sg=songs[descI];if(sg){sg.desc=$('descTxt').value.trim().slice(0,400);putMeta(sg);if(descI===idx)introFor=null}closeDesc();renderList()};
 $('descCancel').onclick=closeDesc;
 $('descListen').onclick=()=>{const sg=songs[descI];if(sg)say(introText({...sg,desc:$('descTxt').value}))};
 $('descSheet').addEventListener('click',e=>{if(e.target.id==='descSheet')closeDesc()});
-$('allBtn').onclick=()=>$('songSheet').classList.add('open');
+$('allBtn').onclick=()=>{fill($('listBig'));$('songSheet').classList.add('open')};
 $('closeSongs').onclick=()=>$('songSheet').classList.remove('open');
 $('songSheet').addEventListener('click',e=>{if(e.target.id==='songSheet')$('songSheet').classList.remove('open')});
+// 곡은 한 곡씩 차례로 저장해요. 한꺼번에 읽으면 휴대폰 메모리가 모자라 멈춰요.
+let importing=false;
 $('files').addEventListener('change',async e=>{
-  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  const files=[...e.target.files];e.target.value='';if(!files.length||importing)return;
+  importing=true;document.querySelector('.file').classList.add('busy');
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
-  $('song').textContent='곡을 저장하는 중이에요…';
-  const add=[];
-  for(const f of files){try{const data=await f.arrayBuffer();const type=f.type||'audio/mpeg';add.push({name:f.name.replace(/\.[^.]+$/,''),type,data,blob:new Blob([data],{type})})}catch{}}
-  songs.push(...add);renderList();
-  const ok=await dbAdd(add);
-  $('song').textContent=ok?`${add.length}곡을 저장했어요 · 앱을 닫아도 남아 있어요`:'곡을 휴대폰에 저장하지 못했어요 · 저장 공간을 확인해 주세요';
-});
-$('clear').onclick=async()=>{pause();songs=[];audio.removeAttribute('src');await dbClear();renderList()};
-(async()=>{
-  const rows=await dbAll();let lost=0;const ok=[];
-  for(const r of rows){
-    try{
-      if(!r.data&&r.blob){r.data=await r.blob.arrayBuffer();r.type=r.blob.type||'audio/mpeg';delete r.blob;dbPut(r)}
-      if(!r.data)throw 0;
-      r.blob=new Blob([r.data],{type:r.type||'audio/mpeg'});ok.push(r);
-    }catch{lost++;if(r.id!=null)dbDel(r.id)}
+  let ok=0,fail=0,full=false;
+  for(let k=0;k<files.length;k++){
+    $('song').textContent=`곡을 저장하는 중이에요 ${k+1}/${files.length}…`;
+    try{const sg=await addSong(files[k]);songs.push(sg);ok++}
+    catch(err){fail++;if(err&&(err.name==='QuotaExceededError'||/quota/i.test(err.message||''))){full=true;break}}
+    if(k%5===4||k===files.length-1)renderList();
+    await new Promise(r=>setTimeout(r,0));
   }
-  songs=ok;renderList();
-  if(lost)$('song').textContent=`예전에 불러온 곡 ${lost}개를 읽지 못했어요 · 한 번만 다시 불러와 주세요`;
+  importing=false;document.querySelector('.file').classList.remove('busy');
+  renderList();if(!sel&&songs.length)load(idx);
+  $('song').textContent=full?`저장 공간이 모자라 ${ok}곡까지만 저장했어요`:fail?`${ok}곡 저장 · ${fail}곡은 읽지 못했어요`:`${ok}곡을 저장했어요 · 앱을 닫아도 남아 있어요`;
+});
+$('clear').onclick=async()=>{pause();songs=[];sel=false;audio.removeAttribute('src');await dbClear();renderList()};
+(async()=>{
+  songs=await metaAll();renderList();
+  if(songs.length)load(0);
 })();
 
 // ---- 날씨 ----
