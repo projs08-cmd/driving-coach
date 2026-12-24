@@ -203,7 +203,6 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
 #bye svg{width:min(220px,60vw);height:auto}
 #bye h2{margin:0;font-size:calc(28px*var(--fs));font-weight:900}
 #byeTime{font-size:calc(20px*var(--fs));color:var(--acc);font-weight:700}
-#byeHow{margin:0;font-size:calc(16px*var(--fs));color:var(--dim);max-width:22em}
 #bye .bb{display:grid;gap:10px;width:min(320px,100%);margin-top:8px}
 #bye .bb a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:#ff3d2e;color:#fff;font-weight:900;text-decoration:none}
 #byeAgain{min-height:52px;border-radius:14px}
@@ -212,16 +211,17 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
 @keyframes goaway{0%{transform:translateX(0)}12%{transform:translateX(-12px)}100%{transform:translateX(120vw)}}
 #gone{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#000;color:var(--dim)}
 #gone.open{display:flex}
+#goneTime{color:var(--acc);font-weight:700}
+#goneTime:empty,#byeTime:empty{display:none}
 #gone b{color:var(--ink);font-size:calc(22px*var(--fs))}
 </style>
-<div id="bye" role="dialog" aria-label="운전 종료">
+<div id="bye" role="dialog" aria-modal="true" aria-labelledby="byeT">
   <svg id="byeCar" viewBox="0 0 120 44" aria-hidden="true"><ellipse cx="60" cy="41" rx="54" ry="3" fill="#000" opacity=".45"/><path d="M2 18 H17 V20.5 H2 Z M9 20.5 V25 H12 V20.5 Z" fill="#a82424"/><path d="M3 33 L5 26 L30 22.5 L47 15 L71 14 L91 21.5 L113 24.5 Q119 26.5 117 33 Z" fill="#e23b3b"/><path d="M50 17 L70 16.3 L85 22 L44 22.6 Z" fill="#1b2a38"/><path d="M8 28 L114 28" stroke="#f5c518" stroke-width="1.6"/><circle cx="30" cy="32" r="9" fill="#111"/><circle cx="30" cy="32" r="5" fill="#8a9099"/><circle cx="93" cy="32" r="9" fill="#111"/><circle cx="93" cy="32" r="5" fill="#8a9099"/></svg>
-  <h2>수고하셨어요</h2>
+  <h2 id="byeT">종료할까요?</h2>
   <div id="byeTime"></div>
-  <p id="byeHow"></p>
-  <div class="bb"><button id="byeExit">앱 종료</button><a href="../gaslog/">GasLog로 주유 기록하기</a><button id="byeAgain">다시 운전하기</button></div>
+  <div class="bb"><button id="byeExit">종료하기</button><a id="byeGas" href="../gaslog/">GasLog로 주유 기록하기</a><button id="byeAgain">계속 운전하기</button></div>
 </div>
-<div id="gone" role="dialog" aria-label="앱 종료됨"><b>드라이빙 코치를 마쳤어요</b><span id="goneHow"></span><small style="margin-top:24px;font-size:13px;opacity:.7">다시 쓰려면 화면을 누르세요</small></div>
+<div id="gone" role="dialog" aria-label="앱 종료됨"><b>수고 많으셨어요</b><span id="goneTime"></span><span id="goneHow"></span><small style="margin-top:24px;font-size:13px;opacity:.7">다시 쓰려면 화면을 누르세요</small></div>
 <div class="sheet" id="descSheet" role="dialog" aria-label="곡 설명 쓰기">
  <div class="panel">
   <h2><span>곡 설명</span> <button id="descCancel">닫기</button></h2>
@@ -355,7 +355,9 @@ const sayNow=text=>new Promise(res=>{
   u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);
   setTimeout(fin,text.length*260+4000);
 });
-const say=t=>(chain=chain.then(()=>sayNow(t)));
+let talk=0; // 말을 멈추면 뒤에 밀려 있던 말도 함께 취소해요
+const say=t=>{const my=talk;return chain=chain.then(()=>my===talk?sayNow(t):undefined)};
+function hush(){talk++;try{speechSynthesis.cancel()}catch{}chain=Promise.resolve()}
 
 // ---- 음악 ----
 const audio=$('audio');let songs=[],idx=0,url=null,wantPlay=false;
@@ -596,6 +598,7 @@ async function start(){
   vroom();await new Promise(r=>setTimeout(r,1500));
   say(`${greet()} 드라이빙 코치가 함께할게요. 안전벨트 매셨죠?`);
   await sayWeather();
+  if(!driving)return;
   showGas();const gt=gasText();if(gt)say(gt);
   say(today());
   chain.then(()=>{if(driving)play()});
@@ -606,44 +609,57 @@ async function start(){
     else if(n>=nextWord){nextWord=mins()?n+mins()*60000:Infinity;say(word())}
   },1000);
 }
-function stop(){
-  driving=false;clearInterval(tick);document.body.classList.remove('driving');$('main').textContent='운전 시작';
-  const m=Math.max(1,Math.round((Date.now()-t0)/60000));const h=Math.floor(m/60),r=m%60;
-  pause();
-  if('speechSynthesis' in window)speechSynthesis.cancel();chain=Promise.resolve();
-  say(`도착하셨네요. 총 ${h?h+'시간 ':''}${r}분 운전하셨어요. 오늘도 무사히 와 줘서 고마워요. 수고 많으셨어요.`);
-  $('status').textContent='수고하셨어요 · 다음에 또 만나요';
-  $('toGas').hidden=false;
-  try{lock&&lock.release()}catch{};lock=null;$('wake').textContent='대기 중';
-  $('byeTime').textContent=`오늘 운전 ${h?h+'시간 ':''}${r}분`;
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  $('byeHow').textContent=ios?'화면 아래쪽에서 위로 밀어 올리면 앱이 닫혀요.':'휴대폰의 뒤로가기 버튼을 한 번 누르면 앱이 닫혀요.';
+// 종료 전에 먼저 물어보기 — '종료하기'를 누르기 전까지는 운전 시간과 음악이 그대로 이어져요
+let leaving=false;
+function askExit(){
+  if(leaving||$('bye').classList.contains('open'))return;
+  let t='';
+  if(driving){const m=Math.max(1,Math.round((Date.now()-t0)/60000)),h=Math.floor(m/60),r=m%60;t=[h?h+'시간':'',r?r+'분':''].filter(Boolean).join(' ')}
+  $('byeTime').textContent=t&&`오늘 운전 ${t}`;
+  $('byeAgain').textContent=driving?'계속 운전하기':'계속 사용하기';
   $('bye').classList.add('open');
-  chain.then(()=>{try{window.close()}catch{}});
+  hush();
+  say(t?`총 ${t} 운전하셨어요. 오늘도 무사히 와 줘서 고마워요. 종료할까요?`:'종료할까요?');
 }
-$('byeAgain').onclick=()=>$('bye').classList.remove('open');
+function endDrive(){
+  driving=false;clearInterval(tick);document.body.classList.remove('driving');$('main').textContent='운전 시작';
+  hush();pause();
+  try{lock&&lock.release()}catch{}lock=null;$('wake').textContent='대기 중';
+  $('status').textContent='수고하셨어요 · 다음에 또 만나요';$('msg').textContent='안전벨트 매고, 준비되면 출발해요.';
+}
+$('byeAgain').onclick=()=>{hush();$('bye').classList.remove('open');$('msg').textContent=driving?'계속 함께할게요. 안전운전 해요.':'안전벨트 매고, 준비되면 출발해요.'};
+$('byeGas').onclick=()=>{endDrive();$('bye').classList.remove('open')};
 $('gone').onclick=()=>location.reload();
 $('byeExit').onclick=()=>{
-  $('byeExit').disabled=true;
-  try{speechSynthesis.cancel()}catch{}chain=Promise.resolve();
-  pause();clearInterval(tick);
+  if(leaving)return;leaving=true;
+  $('bye').querySelector('.bb').inert=true;
+  endDrive();
+  try{backWatch&&backWatch.destroy()}catch{}backWatch=null;
   vroom();$('byeCar').classList.add('go');
   setTimeout(()=>{
     try{audio.removeAttribute('src');audio.load()}catch{}
     try{ac&&ac.close()}catch{}
     try{window.close()}catch{}
     setTimeout(()=>{ // 브라우저가 창 닫기를 막으면, 모든 동작을 멈춘 검은 종료 화면을 보여 줘요
-      $('goneHow').textContent=$('byeHow').textContent;
+      const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+      $('goneTime').textContent=$('byeTime').textContent;
+      $('goneHow').textContent=ios?'화면 아래쪽에서 위로 밀어 올리면 앱이 닫혀요.':'휴대폰의 뒤로가기 버튼을 한 번 누르면 앱이 닫혀요.';
       $('gone').classList.add('open');$('bye').classList.remove('open');
-      $('byeExit').disabled=false;$('byeCar').classList.remove('go');
     },300);
   },1700);
 };
+// 휴대폰 뒤로가기로 나갈 때도 먼저 물어보기 (지원하는 안드로이드 크롬). 방문 기록을 건드리지 않아 창 닫기를 방해하지 않아요
+let backWatch=null;
+function guardBack(){
+  if(leaving||backWatch||!('CloseWatcher' in window))return;
+  try{backWatch=new CloseWatcher();backWatch.onclose=()=>{backWatch=null;askExit()}}catch{backWatch=null}
+}
+guardBack();document.addEventListener('click',guardBack);
 addEventListener('pagehide',()=>{if(driving){driving=false;clearInterval(tick);pause();try{speechSynthesis.cancel()}catch{}}});
 $('openSet').onclick=()=>$('set').classList.add('open');
 $('closeSet').onclick=()=>$('set').classList.remove('open');
 $('set').addEventListener('click',e=>{if(e.target.id==='set')$('set').classList.remove('open')});
-$('main').onclick=()=>driving?stop():start();
+$('main').onclick=()=>driving?askExit():start();
 $('bWord').onclick=()=>say(word());
 $('bWeather').onclick=()=>sayWeather();
 $('test').onclick=()=>say('안녕하세요, 드라이빙 코치예요. 오늘도 안전운전 해요.');
