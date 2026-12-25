@@ -237,6 +237,33 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
   <ol id="listBig" class="songs big"></ol>
  </div>
 </div>
+<style>
+#recSheet{z-index:11}
+#recCard{margin-top:10px;padding:14px;border-radius:16px;background:var(--bg);border:1px solid var(--line);text-align:center}
+#recCard.on{border-color:var(--stop);box-shadow:0 0 0 2px var(--stop)}
+#recTop{display:flex;justify-content:space-between;gap:8px;font-size:calc(13px*var(--fs));color:var(--dim)}
+#recState.ok{color:var(--go);font-weight:700}
+#recText{margin:0;min-height:calc(118px*var(--fs));display:flex;align-items:center;justify-content:center;font-size:calc(21px*var(--fs));font-weight:700;line-height:1.5}
+#recBtn{width:100%;min-height:60px;margin-top:10px;border-radius:16px;background:var(--stop);border-color:var(--stop);color:#fff;font-size:calc(19px*var(--fs));font-weight:900}
+#recBtn.on{background:#fff;border-color:#fff;color:#c4282d}
+#recInfo{min-height:calc(22px*var(--fs));margin:8px 0 0;text-align:center;font-size:calc(14px*var(--fs));color:var(--acc)}
+#recSheet .two{margin-top:8px}
+#recSheet .two button,#recOpen{font-size:calc(15px*var(--fs));min-height:48px}
+</style>
+<div class="sheet" id="recSheet" role="dialog" aria-label="마음코칭 녹음">
+ <div class="panel">
+  <h2><span>내 목소리 녹음</span> <button id="recClose">닫기</button></h2>
+  <div id="recCard">
+   <div id="recTop"><span id="recNo"></span><span id="recState"></span></div>
+   <p id="recText"></p>
+  </div>
+  <button id="recBtn">● 녹음 시작</button>
+  <p id="recInfo" aria-live="polite"></p>
+  <div class="two"><button id="recPlay">들어보기</button><button id="recDel">녹음 지우기</button></div>
+  <div class="two"><button id="recPrev">◀ 이전 글</button><button id="recNext" class="pri">다음 글 ▶</button></div>
+  <p class="note">조용한 곳에서 휴대폰을 입에서 한 뼘쯤 떼고, 옆 사람에게 말하듯 읽어 보세요. 멈추면 바로 저장돼요. 녹음은 이 휴대폰에만 저장돼요.</p>
+ </div>
+</div>
 <div class="sheet" id="set" role="dialog" aria-label="설정">
  <div class="panel">
   <h2>설정 <button id="closeSet">닫기</button></h2>
@@ -251,6 +278,12 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
     <select id="every"><option value="10">10분마다</option><option value="15">15분마다</option><option value="20">20분마다</option><option value="30">30분마다</option><option value="0">끄기</option></select></div>
   <div class="row"><label for="intro">곡 소개</label>
     <select id="intro"><option value="on">곡이 시작될 때 소개하기</option><option value="off">소개하지 않기</option></select></div>
+  <div class="row"><label for="voice">목소리 (고르면 바로 들려드려요)</label>
+    <select id="voice"><option value="auto">자동으로 고르기</option></select>
+    <p class="note" id="voiceNote" style="margin:0" hidden>이 휴대폰에서 고를 수 있는 한국어 목소리가 하나뿐이에요. 휴대폰 설정에서 음성을 바꾸면 여기에도 적용돼요.</p></div>
+  <div class="row"><label for="recUse">마음코칭 목소리</label>
+    <select id="recUse"><option value="mix">내 녹음 먼저 (없으면 휴대폰 목소리)</option><option value="only">내가 녹음한 글만 듣기</option><option value="off">휴대폰 목소리만</option></select>
+    <button id="recOpen" class="pri">내 목소리로 녹음하기 <span id="recCnt"></span></button></div>
   <div class="row"><label for="rate">말 빠르기</label>
     <select id="rate"><option value="0.9">천천히</option><option value="1">보통</option><option value="1.15">빠르게</option></select></div>
   <div class="two"><button id="test">목소리 들어보기</button><button id="clear">곡 모두 지우기</button></div>
@@ -305,7 +338,7 @@ const WX=c=>c===0?'맑음':c<=2?'구름 조금':c===3?'흐림':c<=48?'안개':c<
 
 // ---- 설정 저장 ----
 const store={get(k,d){try{return localStorage.getItem('dc_'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('dc_'+k,v)}catch{}}};
-for(const [id,d] of [['intro','on'],['city','here'],['every','15'],['rate','1'],['vol','0.8']]){$(id).value=store.get(id,d);$(id).addEventListener('change',()=>store.set(id,$(id).value))}
+for(const [id,d] of [['intro','on'],['recUse','mix'],['city','here'],['every','15'],['rate','1'],['vol','0.8']]){$(id).value=store.get(id,d);$(id).addEventListener('change',()=>store.set(id,$(id).value))}
 
 const FS=[0.76,0.88,1,1.15,1.32],FSL=['아주 작게','더 작게','원래대로','조금 더 크게','아주 크게'];
 let fz=+store.get('fsz','2');if(!(fz>=0&&fz<=4))fz=2;
@@ -342,22 +375,173 @@ vroom();
 document.addEventListener('pointerdown',e=>{if(!ac||ac.state!=='running'){if(!e.target.closest('#track,#main'))vroom()}},{capture:true,once:true});
 
 // ---- 음성 ----
-let koVoice=null;
-const pick=()=>{const v=speechSynthesis.getVoices();koVoice=v.find(x=>x.lang==='ko-KR')||v.find(x=>x.lang&&x.lang.startsWith('ko'))||null};
+let bag=[]; // 아직 들려주지 않은 글
+let koVoices=[],koVoice=null,speaking=null;
+const vlang=v=>(v.lang||'').replace('_','-').toLowerCase();
+// 자연스러운 목소리일수록 점수가 높아요 (이름으로 짐작해요)
+const vscore=v=>(/natural|neural|online|premium|enhanced|고품질|향상/i.test(v.name)?4:0)+(/google|siri|yuna|유나/i.test(v.name)?2:0)+(v.default?1:0);
+function pick(){
+  koVoices=speechSynthesis.getVoices().filter(v=>/^ko(-|$)/.test(vlang(v)));
+  const seen={},sel=$('voice');sel.textContent='';
+  sel.add(new Option('자동으로 고르기','auto'));
+  koVoices.forEach((v,i)=>{const n=seen[v.voiceURI]=(seen[v.voiceURI]||0)+1;sel.add(new Option(`목소리 ${i+1} · ${v.name}`,v.voiceURI+(n>1?'#'+n:'')))});
+  sel.value=store.get('voice','auto');if(sel.selectedIndex<0)sel.value='auto';
+  $('voiceNote').hidden=koVoices.length>1;
+  useVoice();
+}
+function useVoice(){
+  const i=$('voice').selectedIndex;
+  koVoice=i>0?koVoices[i-1]:[...koVoices].sort((a,b)=>vscore(b)-vscore(a))[0]||null;
+}
 if('speechSynthesis' in window){pick();speechSynthesis.onvoiceschanged=pick}
-let chain=Promise.resolve();
-const sayNow=text=>new Promise(res=>{
-  $('msg').textContent=text;
-  if(!('speechSynthesis' in window)){res();return}
-  duck(true);
-  let done=false;const fin=()=>{if(done)return;done=true;duck(false);res()};
-  const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';if(koVoice)u.voice=koVoice;u.rate=+$('rate').value;
-  u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);
-  setTimeout(fin,text.length*260+4000);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// 한 토막 읽기. 인터넷 목소리가 안 나오면 휴대폰 기본 목소리로 한 번 더 읽어요
+const speak1=(text,rate,voice)=>new Promise(res=>{
+  const u=speaking=new SpeechSynthesisUtterance(text);u.lang='ko-KR';if(voice)u.voice=voice;u.rate=rate;
+  let tm=0;const fin=ok=>{clearTimeout(tm);res(ok)};
+  u.onend=()=>fin(true);u.onerror=e=>fin(e.error==='canceled'||e.error==='interrupted');
+  tm=setTimeout(()=>fin(true),text.length*260/Math.min(1,rate)+4000);
+  speechSynthesis.speak(u);
 });
+let chain=Promise.resolve();
 let talk=0; // 말을 멈추면 뒤에 밀려 있던 말도 함께 취소해요
-const say=t=>{const my=talk;return chain=chain.then(()=>my===talk?sayNow(t):undefined)};
-function hush(){talk++;try{speechSynthesis.cancel()}catch{}chain=Promise.resolve()}
+const SOFT=.92,REST=700; // 마음코칭: 조금 천천히, 문장 사이 0.7초 쉬기
+async function sayNow(text,soft,my){
+  $('msg').textContent=text;
+  if(!('speechSynthesis' in window))return;
+  duck(true);
+  const parts=soft?text.match(/[^.?!]+[.?!]*/g).map(x=>x.trim()).filter(Boolean):[text];
+  const rate=+$('rate').value*(soft?SOFT:1);
+  if(soft)await wait(400);
+  for(let i=0;i<parts.length&&my===talk;i++){
+    if(i)await wait(REST);
+    if(my!==talk)break;
+    const ok=await speak1(parts[i],rate,koVoice);
+    if(!ok&&my===talk&&koVoice&&!koVoice.localService)await speak1(parts[i],rate,koVoices.find(v=>v.localService)||null);
+  }
+  if(my===talk)duck(false);
+}
+const say=(t,soft)=>{const my=talk;return chain=chain.then(()=>my===talk?sayNow(t,soft,my):undefined)};
+const saySoft=t=>say(t,true);
+function hush(){talk++;try{speechSynthesis.cancel()}catch{}try{recSrc&&recSrc.stop()}catch{}if(ducked)duck(false);chain=Promise.resolve()}
+
+// ---- 마음코칭 내 목소리 녹음 ----
+// 곡 저장소는 건드리지 않고 따로 저장해요. 글 내용을 이름표로 써서, 글을 고치면 그 글만 다시 녹음하면 돼요
+const recDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('drivingCoachVoice',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('rec',{keyPath:'text'});
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function recDo(mode,fn){const db=await recDb();try{return await new Promise((res,rej)=>{const tx=db.transaction('rec',mode),q=fn(tx.objectStore('rec'));tx.oncomplete=()=>res(q.result);tx.onerror=tx.onabort=()=>rej(tx.error)})}finally{db.close()}}
+const recs=new Set(); // 녹음된 글
+const recCount=()=>WORDS.filter(t=>recs.has(t)).length;
+const showRecCnt=()=>{$('recCnt').textContent=`(${recCount()}/${WORDS.length})`};
+showRecCnt();
+recDo('readonly',o=>o.getAllKeys()).then(k=>{k.forEach(t=>recs.add(t));bag=[];showRecCnt()}).catch(()=>{});
+const actx=()=>{if(!ac||ac.state==='closed')ac=new (window.AudioContext||window.webkitAudioContext)();return ac};
+// 앞뒤 빈 소리를 빼고, 작게 녹음돼도 잘 들리게 소리 크기를 맞춰요
+async function decode(data){
+  const buf=await actx().decodeAudioData(data.slice(0)),d=buf.getChannelData(0),w=Math.max(1,Math.round(buf.sampleRate*.02)),lv=[];
+  let peak=0;
+  for(let i=0;i<d.length;i+=w){let e=0,n=Math.min(d.length,i+w);for(let j=i;j<n;j++){e+=d[j]*d[j];peak=Math.max(peak,Math.abs(d[j]))}lv.push(Math.sqrt(e/(n-i)))}
+  const top=lv.reduce((a,b)=>Math.max(a,b),0),th=Math.max(.003,top*.06);
+  const a=lv.findIndex(x=>x>th);let b=lv.length-1;while(b>0&&lv[b]<=th)b--;
+  const from=a<0?0:Math.max(0,a*.02-.15),to=a<0?0:Math.min(buf.duration,(b+1)*.02+.3);
+  return {buf,from,len:to-from,peak,gain:Math.min(8,.9/Math.max(peak,.01))};
+}
+let recSrc=null;
+async function playBuf(c){
+  const x=actx();
+  if(x.state!=='running')await Promise.race([x.resume().catch(()=>{}),wait(1200)]);
+  if(x.state!=='running')return false;
+  return await new Promise(res=>{
+    const s=recSrc=x.createBufferSource(),g=x.createGain();s.buffer=c.buf;g.gain.value=c.gain;s.connect(g);g.connect(x.destination);
+    let tm=0;const fin=()=>{clearTimeout(tm);if(recSrc===s)recSrc=null;res(true)};
+    s.onended=fin;tm=setTimeout(fin,c.len*1000+1500);s.start(0,c.from,c.len);
+  });
+}
+// 녹음이 있으면 녹음으로, 없거나 틀지 못하면 휴대폰 목소리로 들려줘요
+const sayMind=(i,intro)=>{const my=talk,t=WORDS[i];return chain=chain.then(async()=>{
+  if(my!==talk)return;
+  if($('recUse').value!=='off'&&recs.has(t)){
+    try{
+      const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);
+      if(my!==talk)return;
+      $('msg').textContent=t;duck(true);await wait(400);
+      if(my!==talk)return;
+      const ok=await playBuf(c);
+      if(my!==talk)return;
+      duck(false);if(ok)return;
+    }catch{if(my!==talk)return}
+  }
+  return sayNow((intro?'오늘의 마음위로예요. ':'')+t,true,my);
+})};
+let recI=0,rec=null,recBusy=false,recTick=0,delArm=false;
+const recInfo=t=>{$('recInfo').textContent=t};
+function showRec(){
+  const t=WORDS[recI],has=recs.has(t),on=!!rec;
+  $('recNo').textContent=`${recI+1}번째 글 · 녹음 ${recCount()}/${WORDS.length}`;
+  $('recState').textContent=has?'✓ 녹음됨':'아직 없음';$('recState').className=has?'ok':'';
+  $('recText').textContent=t;$('recCard').classList.toggle('on',on);$('recBtn').classList.toggle('on',on);
+  $('recBtn').textContent=on?'■ 녹음 멈추기':has?'● 다시 녹음':'● 녹음 시작';
+  $('recBtn').disabled=recBusy;
+  $('recPlay').disabled=$('recDel').disabled=!has||on||recBusy;
+  $('recPrev').disabled=$('recNext').disabled=on||recBusy;
+  delArm=false;$('recDel').textContent='녹음 지우기';showRecCnt();
+}
+function openRec(){
+  if(driving){hush();say('녹음은 운전을 마친 뒤에 해 주세요.');$('set').classList.remove('open');return}
+  hush();pause();
+  const n=WORDS.findIndex(t=>!recs.has(t));recI=n<0?0:n;
+  recInfo(n<0?'모두 녹음하셨어요. 정말 수고 많으셨어요!':'');showRec();$('recSheet').classList.add('open');
+}
+function dropRec(){if(rec){rec.cancel=true;rec.stop()}}
+function closeRec(){dropRec();hush();$('recSheet').classList.remove('open')}
+async function startRec(){
+  if(!navigator.mediaDevices||!window.MediaRecorder){recInfo('이 브라우저에서는 녹음할 수 없어요. 크롬에서 열어 주세요.');return}
+  hush();recBusy=true;recInfo('마이크를 준비하고 있어요…');showRec();
+  let st;
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){recBusy=false;showRec();recInfo(e&&e.name==='NotAllowedError'?'마이크가 막혀 있어요. 크롬의 사이트 설정에서 마이크를 허용해 주세요.':'마이크를 켜지 못했어요. 다른 앱이 쓰고 있는지 확인해 주세요.');return}
+  const off=()=>st.getTracks().forEach(t=>t.stop());
+  if(!$('recSheet').classList.contains('open')||document.hidden){off();recBusy=false;showRec();recInfo('');return}
+  try{
+    const type=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+    const m=new MediaRecorder(st,{...(type?{mimeType:type}:{}),audioBitsPerSecond:96000}),bits=[],text=WORDS[recI];
+    m.ondataavailable=e=>{if(e.data.size)bits.push(e.data)};
+    m.onstop=async()=>{
+      off();clearInterval(recTick);rec=null;
+      if(m.failed||m.cancel){recBusy=false;showRec();recInfo('녹음을 그만두었어요. 저장하지 않았어요.');return}
+      recBusy=true;showRec();recInfo('저장하는 중이에요…');
+      let msg;
+      try{
+        const data=await new Blob(bits,{type:m.mimeType}).arrayBuffer(),c=await decode(data);
+        if(c.peak<.01||c.len<.6)msg='소리가 잘 들리지 않았어요. 조금 더 크게 다시 녹음해 주세요.';
+        else{await recDo('readwrite',o=>o.put({text,type:m.mimeType,data}));recs.add(text);bag=[];
+          try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+          msg=recCount()===WORDS.length?'저장했어요. 모두 녹음하셨어요!':'저장했어요. 들어보고, 다음 글로 가세요.'}
+      }catch(e){msg=e&&e.name==='QuotaExceededError'?'저장 공간이 모자라 저장하지 못했어요.':'저장하지 못했어요. 다시 녹음해 주세요.'}
+      recBusy=false;showRec();recInfo(msg);
+    };
+    m.onerror=()=>{m.failed=true;if(m.state!=='inactive')m.stop()};
+    m.start();rec=m;
+    const t1=Date.now(),show=()=>{const n=Math.floor((Date.now()-t1)/1000);recInfo(`녹음 중 ${n}초 · 다 읽으면 멈추기를 누르세요`);if(n>=60&&m.state==='recording')m.stop()};
+    recBusy=false;showRec();show();recTick=setInterval(show,500);
+  }catch{off();rec=null;recBusy=false;showRec();recInfo('녹음을 시작하지 못했어요. 다시 눌러 주세요.')}
+}
+$('recBtn').onclick=()=>{if(rec){if(rec.state==='recording')rec.stop()}else startRec()};
+$('recPlay').onclick=async()=>{
+  hush();const t=WORDS[recI],my=talk;recInfo('');
+  try{const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);if(my!==talk)return;if(!await playBuf(c))throw 0}catch{if(my===talk)recInfo('소리를 틀지 못했어요. 한 번 더 눌러 주세요.')}
+};
+$('recDel').onclick=async()=>{
+  if(!delArm){delArm=true;$('recDel').textContent='정말 지울까요?';return}
+  hush();const t=WORDS[recI];
+  try{await recDo('readwrite',o=>o.delete(t));recs.delete(t);bag=[];showRec();recInfo('이 글의 녹음을 지웠어요.')}catch{showRec();recInfo('지우지 못했어요.')}
+};
+const recGo=d=>{hush();recI=(recI+d+WORDS.length)%WORDS.length;recInfo('');showRec()};
+$('recPrev').onclick=()=>recGo(-1);$('recNext').onclick=()=>recGo(1);
+$('recOpen').onclick=openRec;$('recClose').onclick=closeRec;
+$('recUse').addEventListener('change',()=>{bag=[]});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dropRec()});
 
 // ---- 음악 ----
 const audio=$('audio');let songs=[],idx=0,url=null,wantPlay=false;
@@ -578,11 +762,13 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 let driving=false,t0=0,nextWord=0,nextWx=0,nextRest=0,tick=null,lock=null,lastWord=-1;
 const mins=()=>+$('every').value;
 const todayIdx=()=>{const d=new Date();return (d.getFullYear()*372+d.getMonth()*31+d.getDate())%WORDS.length};
-const today=()=>{lastWord=todayIdx();return '오늘의 마음위로예요. '+WORDS[lastWord]};
-let bag=[]; // 모든 글을 한 번씩 들려준 뒤에 다시 섞어요
+// '내가 녹음한 글만'을 고르면 녹음한 글 중에서만 골라요 (하나도 없으면 전체)
+const pool=()=>{const all=WORDS.map((_,i)=>i),mine=all.filter(i=>recs.has(WORDS[i]));return $('recUse').value==='only'&&mine.length?mine:all};
+const today=()=>{const p=pool(),i=todayIdx();return lastWord=p.includes(i)?i:p[i%p.length]};
+// 모든 글을 한 번씩 들려준 뒤에 다시 섞어요
 const word=()=>{
-  if(!bag.length){bag=WORDS.map((_,i)=>i).filter(i=>i!==lastWord);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
-  lastWord=bag.pop();return WORDS[lastWord];
+  if(!bag.length){const p=pool();bag=p.length>1?p.filter(i=>i!==lastWord):p;for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
+  return lastWord=bag.pop();
 };
 const fmt=ms=>{const s=Math.floor(ms/1000);return `${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
 function greet(){const h=new Date().getHours();return h<5?'늦은 시간까지 수고 많으세요.':h<11?'좋은 아침이에요.':h<14?'점심 잘 챙겨 드셨나요?':h<18?'좋은 오후예요.':h<22?'오늘 하루도 수고 많으셨어요.':'늦은 밤이네요. 졸음 조심하세요.'}
@@ -600,13 +786,13 @@ async function start(){
   await sayWeather();
   if(!driving)return;
   showGas();const gt=gasText();if(gt)say(gt);
-  say(today());
+  sayMind(today(),true);
   chain.then(()=>{if(driving)play()});
   tick=setInterval(()=>{
     const n=Date.now();$('clock').textContent=fmt(n-t0);
     if(n>=nextRest){nextRest+=7200000;const h=Math.round((n-t0)/3600000);say(`벌써 ${h}시간째 운전 중이에요. 가까운 휴게소에서 잠깐 쉬어 가요. 스트레칭 한번 하면 훨씬 개운해요.`)}
     else if(n>=nextWx){nextWx+=3600000;sayWeather()}
-    else if(n>=nextWord){nextWord=mins()?n+mins()*60000:Infinity;say(word())}
+    else if(n>=nextWord){nextWord=mins()?n+mins()*60000:Infinity;sayMind(word())}
   },1000);
 }
 // 종료 전에 먼저 물어보기 — '종료하기'를 누르기 전까지는 운전 시간과 음악이 그대로 이어져요
@@ -652,7 +838,7 @@ $('byeExit').onclick=()=>{
 let backWatch=null;
 function guardBack(){
   if(leaving||backWatch||!('CloseWatcher' in window))return;
-  try{backWatch=new CloseWatcher();backWatch.onclose=()=>{backWatch=null;askExit()}}catch{backWatch=null}
+  try{backWatch=new CloseWatcher();backWatch.onclose=()=>{backWatch=null;if($('recSheet').classList.contains('open'))closeRec();else askExit()}}catch{backWatch=null}
 }
 guardBack();document.addEventListener('click',guardBack);
 addEventListener('pagehide',()=>{if(driving){driving=false;clearInterval(tick);pause();try{speechSynthesis.cancel()}catch{}}});
@@ -660,9 +846,11 @@ $('openSet').onclick=()=>$('set').classList.add('open');
 $('closeSet').onclick=()=>$('set').classList.remove('open');
 $('set').addEventListener('click',e=>{if(e.target.id==='set')$('set').classList.remove('open')});
 $('main').onclick=()=>driving?askExit():start();
-$('bWord').onclick=()=>say(word());
+$('bWord').onclick=()=>sayMind(word());
 $('bWeather').onclick=()=>sayWeather();
-$('test').onclick=()=>say('안녕하세요, 드라이빙 코치예요. 오늘도 안전운전 해요.');
+const sample=()=>{hush();saySoft('안녕하세요, 드라이빙 코치예요. 조금 늦어도 괜찮아요. 당신의 속도로 가면 돼요.')};
+$('test').onclick=sample;
+$('voice').addEventListener('change',()=>{store.set('voice',$('voice').value);useVoice();sample()});
 $('every').addEventListener('change',()=>{if(driving)nextWord=mins()?Date.now()+mins()*60000:Infinity});
 }
 </script>
