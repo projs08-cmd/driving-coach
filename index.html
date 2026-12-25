@@ -248,25 +248,62 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
 #recBtn.on{background:#fff;border-color:#fff;color:#c4282d}
 #recInfo{min-height:calc(22px*var(--fs));margin:8px 0 0;text-align:center;font-size:calc(14px*var(--fs));color:var(--acc)}
 #recSheet .two{margin-top:8px}
+#recSheet .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#recGoOn,#recMore{width:100%;min-height:60px;margin-top:12px;font-size:calc(17px*var(--fs));font-weight:900;border-radius:16px}
+#recMore{margin-top:4px}
+#recGoOn small{display:block;font-weight:700;font-size:calc(13px*var(--fs))}
+#recEtc{width:100%;margin-top:8px;background:none;border:0;color:var(--dim);font-size:calc(14px*var(--fs))}
+#recDel{width:100%;margin-top:8px;font-size:calc(15px*var(--fs))}
+#recSheet [hidden]{display:none}
+.tg{margin:14px 0 6px;font-size:calc(13px*var(--fs));color:var(--dim);font-weight:700}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.tgrid button{min-height:58px;padding:6px 8px;font-size:calc(15px*var(--fs));line-height:1.25}
+.tgrid small{display:block;margin-top:2px;font-weight:400;font-size:calc(12px*var(--fs));color:var(--dim)}
+.tgrid .full{border-color:var(--go)}.tgrid .full small{color:var(--go);font-weight:700}
+#recTop #recNo{text-align:left}#recState{flex:none}
+#mineSheet{z-index:12}
+#mineTxt{width:100%;min-height:110px;border-radius:12px;background:var(--bg);border:1px solid var(--line);padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+#mineInfo{min-height:calc(20px*var(--fs));margin:6px 0 0;font-size:calc(13px*var(--fs));color:var(--acc)}
 #recSheet .two button,#recOpen{font-size:calc(15px*var(--fs));min-height:48px}
 </style>
 <div class="sheet" id="recSheet" role="dialog" aria-label="마음코칭 녹음">
  <div class="panel">
-  <h2><span>내 목소리 녹음</span> <button id="recClose">닫기</button></h2>
+  <h2><span id="recTitle">내 목소리 녹음</span><button id="recBack" hidden>◀ 주제 목록</button> <button id="recClose">닫기</button></h2>
+  <button id="recGoOn" class="pri" hidden></button>
+  <div id="recTopics"></div>
+  <div id="recOne" hidden>
   <div id="recCard">
    <div id="recTop"><span id="recNo"></span><span id="recState"></span></div>
    <p id="recText"></p>
   </div>
   <button id="recBtn">● 녹음 시작</button>
   <p id="recInfo" aria-live="polite"></p>
-  <div class="two"><button id="recPlay">들어보기</button><button id="recDel">녹음 지우기</button></div>
-  <div class="two"><button id="recPrev">◀ 이전 글</button><button id="recNext" class="pri">다음 글 ▶</button></div>
-  <p class="note">조용한 곳에서 휴대폰을 입에서 한 뼘쯤 떼고, 옆 사람에게 말하듯 읽어 보세요. 멈추면 바로 저장돼요. 녹음은 이 휴대폰에만 저장돼요.</p>
+  <button id="recMore" class="pri" hidden>다음 주제 이어서 녹음 ▶</button>
+  <div class="two" id="recOnRow" hidden><button id="recRedo">↻ 처음부터 다시</button><button id="recStop">■ 그만하기</button></div>
+  <div id="recIdle">
+   <div class="two three"><button id="recPrev">◀ 이전</button><button id="recPlay">들어보기</button><button id="recNext">다음 ▶</button></div>
+   <button id="recEtc" aria-expanded="false">글 추가·고치기·지우기 ▾</button>
+   <div id="recEtcBox" hidden><div class="two"><button id="mineAdd">＋ 내 글 추가</button><button id="mineEdit">내 글 고치기</button></div><button id="recDel">녹음 지우기</button></div>
+  </div>
+  <p class="note">녹음 시작은 한 번만 누르면 돼요. 한 글을 다 읽을 때마다 큰 버튼을 누르면 저장되고 다음 글로 넘어가요. 녹음은 이 휴대폰에만 저장돼요.</p>
+  </div>
+ </div>
+</div>
+<div class="sheet" id="mineSheet" role="dialog" aria-label="내 글 쓰기">
+ <div class="panel">
+  <h2><span id="mineTitle">내 글 추가</span> <button id="mineCancel">닫기</button></h2>
+  <div class="row" style="margin-bottom:10px"><label for="mineTopic">주제</label><select id="mineTopic"></select></div>
+  <textarea id="mineTxt" maxlength="200" aria-label="글 내용" placeholder="예: 여보, 오늘도 고생 많았어요. 조심히 와요."></textarea>
+  <p id="mineInfo" aria-live="polite"></p>
+  <div class="two"><button id="mineDel">글 지우기</button><button id="mineSave" class="pri">저장</button></div>
  </div>
 </div>
 <div class="sheet" id="set" role="dialog" aria-label="설정">
  <div class="panel">
   <h2>설정 <button id="closeSet">닫기</button></h2>
+  <div class="row"><label for="recUse">마음코칭 목소리</label>
+    <select id="recUse"><option value="mix">내 녹음 먼저 (없으면 휴대폰 목소리)</option><option value="only">내가 녹음한 글만 듣기</option><option value="off">휴대폰 목소리만</option></select>
+    <button id="recOpen" class="pri">내 목소리로 녹음하기 <span id="recCnt"></span></button></div>
   <div class="row"><label for="city">날씨 지역</label>
     <select id="city">
       <option value="here">현재 위치 (GPS)</option>
@@ -281,9 +318,6 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
   <div class="row"><label for="voice">목소리 (고르면 바로 들려드려요)</label>
     <select id="voice"><option value="auto">자동으로 고르기</option></select>
     <p class="note" id="voiceNote" style="margin:0" hidden>이 휴대폰에서 고를 수 있는 한국어 목소리가 하나뿐이에요. 휴대폰 설정에서 음성을 바꾸면 여기에도 적용돼요.</p></div>
-  <div class="row"><label for="recUse">마음코칭 목소리</label>
-    <select id="recUse"><option value="mix">내 녹음 먼저 (없으면 휴대폰 목소리)</option><option value="only">내가 녹음한 글만 듣기</option><option value="off">휴대폰 목소리만</option></select>
-    <button id="recOpen" class="pri">내 목소리로 녹음하기 <span id="recCnt"></span></button></div>
   <div class="row"><label for="rate">말 빠르기</label>
     <select id="rate"><option value="0.9">천천히</option><option value="1">보통</option><option value="1.15">빠르게</option></select></div>
   <div class="two"><button id="test">목소리 들어보기</button><button id="clear">곡 모두 지우기</button></div>
@@ -295,44 +329,101 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
 {
 const $=id=>document.getElementById(id);
 const CITIES={gwangju:[35.16,126.85,'광주'],seoul:[37.57,126.98,'서울'],busan:[35.18,129.08,'부산'],daegu:[35.87,128.6,'대구'],daejeon:[36.35,127.38,'대전'],incheon:[37.46,126.71,'인천'],ulsan:[35.54,129.31,'울산'],jeju:[33.5,126.53,'제주']};
-// 마음위로 글 (직접 지은 글이에요. 한 줄에 하나씩 더하거나 고칠 수 있어요)
-const WORDS=[
-'오늘 여기까지 온 것만으로도 충분히 잘하셨어요.',
-'조금 늦어도 괜찮아요. 당신의 속도로 가면 돼요.',
-'모든 걸 다 잘하지 않아도 괜찮아요. 당신은 이미 소중한 사람이에요.',
-'마음이 무거운 날도 있지요. 그런 날엔 조금 덜 해도 괜찮아요.',
-'힘들었던 일은 잠시 내려놓으세요. 지금은 이 길만 편안히 가면 돼요.',
-'아무도 몰라준 것 같아도, 당신이 애쓴 시간은 사라지지 않아요.',
-'어깨에 힘을 조금 빼 볼까요? 여기까지 오느라 참 애쓰셨어요.',
-'숨을 천천히 내쉬어 보세요. 급한 마음도 조금씩 가라앉을 거예요.',
-'실수해도 괜찮아요. 누구나 그렇게 조금씩 배워 가니까요.',
+// 마음코칭 주제와 글 (직접 지은 글이에요. 글을 고치면 그 글만 다시 녹음하면 돼요)
+const TOPICS=[
+{k:'morning',n:'아침길',g:'시간',w:[
+'새 하루가 시작됐어요. 서두르지 않아도 하루는 당신을 기다려 줘요.',
+'아침에 나서는 일, 매일 해도 쉽지 않지요. 오늘도 나선 것만으로 참 대단해요.',
+'오늘 할 일이 많아도 지금은 운전 하나만 하면 돼요. 나머지는 도착해서 생각해요.',
+'잠이 덜 깬 아침이지요. 어깨를 편하게 내리고 천천히 시작해요.',
+'오늘 하루, 당신에게 반가운 일이 하나쯤 꼭 있으면 좋겠어요.']},
+{k:'noon',n:'한낮 길',g:'시간',w:[
+'하루의 한가운데예요. 여기까지 잘 오셨어요. 잠깐 숨을 골라도 좋아요.',
+'바쁜 낮에는 나를 챙기는 걸 잊기 쉽지요. 도착하면 물 한 잔 꼭 드세요.',
+'점심은 드셨나요? 잘 챙겨 먹는 것도 나를 아끼는 일이에요.',
+'오전이 조금 어긋났어도 괜찮아요. 오후는 지금부터 새로 시작이에요.',
+'나른한 오후지요. 이동하는 이 시간만큼은 마음을 조금 느슨하게 두어도 돼요.']},
+{k:'evening',n:'저녁·퇴근길',g:'시간',w:[
 '오늘 하루가 마음 같지 않았어도, 당신이 부족해서가 아니에요.',
-'남들과 비교하지 않아도 돼요. 당신에게는 당신만의 길이 있어요.',
-'걱정이 많다는 건 그만큼 마음을 다해 살고 있다는 뜻일 거예요.',
-'지금 답이 보이지 않아도 괜찮아요. 가다 보면 보이는 길도 있어요.',
-'잘 버텨 온 당신에게 고맙다고 말해 주고 싶어요.',
-'늘 씩씩하지 않아도 돼요. 가끔은 기대어 쉬어도 괜찮아요.',
-'비가 오래 내려도 언젠가는 그쳐요. 마음에도 맑은 날이 다시 올 거예요.',
-'서운했던 말은 창밖으로 흘려보내요. 당신의 하루는 그 말보다 커요.',
-'오늘 해낸 작은 일 하나를 떠올려 보세요. 그것도 참 잘한 일이에요.',
-'앞차가 끼어들어도 괜찮아요. 내 마음의 평온이 더 소중하니까요.',
-'길이 막혀도 괜찮아요. 잠시 숨을 고르는 시간이라고 생각해요.',
-'누군가를 챙기느라 바쁘셨지요? 오늘은 당신 마음도 챙겨 주세요.',
-'지나간 일은 그때의 당신이 할 수 있는 최선이었을 거예요.',
-'쉬어 가는 것도 앞으로 가는 일이에요. 너무 서두르지 마세요.',
-'당신이 무사히 도착하기를 바라는 마음이 늘 함께 있어요.',
-'화가 나는 날도 있지요. 그 마음도 괜찮아요. 천천히 지나가게 두세요.',
-'당신의 다정함은 생각보다 많은 사람에게 힘이 되었을 거예요.',
 '오늘 못 한 일은 내일의 당신에게 조금 나눠 줘도 괜찮아요.',
 '완벽한 하루가 아니어도 좋아요. 무사한 하루면 충분해요.',
-'외롭게 느껴질 때도 있지요. 이 길은 제가 함께 갈게요.',
-'천천히 피는 꽃도 있어요. 당신의 때도 꼭 올 거예요.',
-'마음이 복잡할 땐 한 가지만 생각해요. 지금은 안전하게 가는 것, 그거면 돼요.',
 '수고했다는 말, 오늘 들으셨나요? 정말 수고 많으셨어요.',
+'이제 돌아가는 길이에요. 오늘의 무거운 일은 두고, 몸만 편안히 가요.']},
+{k:'night',n:'늦은 밤길',g:'시간',w:[
+'늦은 시간까지 애쓰셨어요. 조용한 이 길이 당신에게 작은 쉼이면 좋겠어요.',
+'밤길은 천천히 가도 좋아요. 집은 어디 가지 않고 당신을 기다리고 있어요.',
+'모두 잠든 시간에도 당신은 애쓰고 있네요. 그 수고를 잊지 않을게요.',
+'밤에는 걱정이 더 크게 느껴지곤 해요. 내일 아침에 다시 보면 조금 작아져 있을 거예요.',
+'오늘은 여기까지 해도 충분해요. 도착하면 아무 생각 말고 푹 쉬세요.']},
+{k:'rain',n:'비 오는 날',g:'날씨',w:[
+'빗소리가 들리네요. 이런 날은 조금 느려도 괜찮은 날이에요.',
+'비 오는 날엔 마음도 조금 젖지요. 애써 밝지 않아도 괜찮아요.',
+'비가 와서 길이 더디지요. 속도를 줄인 만큼 마음에도 여유를 두어요.',
+'빗길 운전은 누구에게나 긴장돼요. 앞차와 넉넉히 떨어져서 천천히 가요.',
+'이 비가 지나면 공기가 맑아지겠지요. 당신의 답답함도 함께 씻겨 가기를 바라요.']},
+{k:'snow',n:'눈 오는 날',g:'날씨',w:[
+'눈 오는 날엔 천천히 가는 게 제일 잘 가는 거예요. 늦어도 다들 이해할 거예요.',
+'눈길이라 많이 긴장되시지요? 손에 힘을 조금 빼고, 부드럽게 가요.',
+'온 세상이 느려지는 날이에요. 오늘은 당신도 느려져도 괜찮아요.',
+'추운 날 길을 나서느라 고생 많으세요. 도착하면 따뜻한 것부터 챙기세요.',
+'눈이 쌓인 날도 길은 이어져 있어요. 조심조심, 한 걸음씩 가면 돼요.']},
+{k:'clear',n:'맑은 날',g:'날씨',w:[
+'오늘은 날이 참 맑네요. 당신 마음에도 이 햇살이 조금 들었으면 좋겠어요.',
+'맑은 날이라고 꼭 기분이 좋아야 하는 건 아니에요. 있는 그대로의 마음도 괜찮아요.',
+'이렇게 맑은 날, 길 위에 있는 것도 작은 선물 같아요.',
+'햇살이 좋은 날이에요. 좋아하는 노래 한 곡과 함께 가볍게 가 볼까요?',
+'오늘의 맑은 하늘이 당신을 응원하고 있는 것 같아요.']},
+{k:'jam',n:'길이 막힐 때',g:'운전',w:[
+'조금 늦어도 괜찮아요. 당신의 속도로 가면 돼요.',
+'길이 막혀도 괜찮아요. 잠시 숨을 고르는 시간이라고 생각해요.',
+'차가 좀처럼 움직이지 않지요. 조급해해도 길은 그대로니, 마음만이라도 편히 있어요.',
+'늦을까 봐 걱정되시지요? 조금 늦는 것보다 무사히 가는 게 훨씬 중요해요.',
+'모두가 같은 길에서 기다리고 있어요. 당신만 뒤처진 게 아니에요.']},
+{k:'angry',n:'화가 날 때',g:'운전',w:[
+'앞차가 끼어들어도 괜찮아요. 내 마음의 평온이 더 소중하니까요.',
+'화가 나는 날도 있지요. 그 마음도 괜찮아요. 천천히 지나가게 두세요.',
+'방금 많이 놀라셨지요? 이제 지나갔어요. 숨을 길게 한 번 내쉬어요.',
+'양보한 건 진 게 아니에요. 당신이 더 넉넉한 사람이라서 할 수 있는 일이에요.',
+'저 차에도 말 못 할 급한 사정이 있을지 몰라요. 먼저 보내고 우리는 편안히 가요.']},
+{k:'long',n:'장거리·졸릴 때',g:'운전',w:[
+'꽤 오래 달려오셨네요. 다음 쉼터에서 잠깐 쉬어 가면 어떨까요?',
+'졸음은 의지로 이기는 게 아니에요. 졸리면 가까운 휴게소에서 꼭 쉬어요.',
+'먼 길일수록 쉬어 가는 사람이 잘 도착해요. 물 한 모금, 기지개 한 번 어때요?',
+'벌써 이만큼이나 오셨어요. 남은 길도 서두르지 말고 함께 가요.',
+'긴 운전에 허리도 어깨도 고단하지요. 쉬는 시간은 낭비가 아니라 안전이에요.']},
+{k:'cheer',n:'나를 응원할 때',g:'감사',w:[
+'오늘 여기까지 온 것만으로도 충분히 잘하셨어요.',
+'모든 걸 다 잘하지 않아도 괜찮아요. 당신은 이미 소중한 사람이에요.',
+'남들과 비교하지 않아도 돼요. 당신에게는 당신만의 길이 있어요.',
+'오늘 해낸 작은 일 하나를 떠올려 보세요. 그것도 참 잘한 일이에요.',
+'지나간 일은 그때의 당신이 할 수 있는 최선이었을 거예요.',
+'천천히 피는 꽃도 있어요. 당신의 때도 꼭 올 거예요.',
 '스스로에게 조금 더 너그러워져도 괜찮아요.',
-'좋은 일은 가끔 늦게 와요. 늦는다고 오지 않는 건 아니에요.',
-'당신은 생각보다 강하고, 생각보다 훨씬 잘하고 있어요.',
-'오늘도 당신 곁에 작은 기쁨 하나가 찾아오기를 바랄게요.'
+'당신은 생각보다 강하고, 생각보다 훨씬 잘하고 있어요.']},
+{k:'hope',n:'희망찬 내일',g:'감사',w:[
+'내일은 오늘보다 조금 더 환할 거예요. 그 길을 지금 가고 있어요.',
+'좋은 일이 당신 쪽으로 오고 있어요. 우리도 기분 좋게 마중 가요.',
+'아직 만나지 못한 좋은 날이 참 많이 남아 있어요.',
+'작은 희망 하나면 하루가 달라져요. 오늘은 어떤 희망을 품어 볼까요?',
+'당신이 심어 둔 노력은 지금도 자라고 있어요. 곧 예쁘게 피어날 거예요.']},
+{k:'happy',n:'기분 좋은 날',g:'감사',w:[
+'오늘은 왠지 좋은 일이 생길 것 같아요. 그런 기분, 마음껏 누려요.',
+'지금 살짝 웃어 볼까요? 당신의 웃음은 참 보기 좋아요.',
+'좋아하는 노래가 나오면 크게 따라 불러도 좋아요. 여기는 당신만의 무대예요.',
+'기분 좋은 날엔 길도 더 예뻐 보이지요. 오늘 이 기분, 오래 간직해요.',
+'달리는 이 시간도 작은 여행이에요. 즐거운 마음으로 함께 가요.']},
+{k:'thanks',n:'고마운 마음',g:'감사',w:[
+'오늘 고마운 사람 한 명을 떠올려 볼까요? 마음이 금세 따뜻해질 거예요.',
+'갈 곳이 있고, 함께할 사람이 있다는 건 참 고마운 일이에요.',
+'오늘도 무사히 달리고 있네요. 이 평범한 순간이 참 고마워요.',
+'당신 덕분에 웃은 사람이 분명 있어요. 그 고마움을 제가 대신 전할게요.',
+'도착하면 소중한 사람에게 고맙다고 한마디 해 보세요. 두 사람 모두 행복해질 거예요.']},
+{k:'dream',n:'꿈과 새로운 시작',g:'감사',w:[
+'새로 시작하는 마음은 언제나 반짝여요. 당신의 시작을 응원해요.',
+'꿈을 꾸기에 늦은 나이는 없어요. 오늘이 가장 좋은 출발일이에요.',
+'하고 싶은 일이 있다는 건 설레는 일이에요. 그 설렘을 믿어 보세요.',
+'처음 가는 길도 가다 보면 익숙해져요. 당신은 잘 해낼 거예요.',
+'오늘의 한 걸음이 꿈에 닿는 길이 돼요. 즐겁게 한 걸음 더 가 봐요.']},
 ];
 const WX=c=>c===0?'맑음':c<=2?'구름 조금':c===3?'흐림':c<=48?'안개':c<=57?'이슬비':c<=67?'비':c<=77?'눈':c<=82?'소나기':c<=86?'눈보라':'뇌우';
 
@@ -375,7 +466,6 @@ vroom();
 document.addEventListener('pointerdown',e=>{if(!ac||ac.state!=='running'){if(!e.target.closest('#track,#main'))vroom()}},{capture:true,once:true});
 
 // ---- 음성 ----
-let bag=[]; // 아직 들려주지 않은 글
 let koVoices=[],koVoice=null,speaking=null;
 const vlang=v=>(v.lang||'').replace('_','-').toLowerCase();
 // 자연스러운 목소리일수록 점수가 높아요 (이름으로 짐작해요)
@@ -432,10 +522,17 @@ const recDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('drivingCoachVoic
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function recDo(mode,fn){const db=await recDb();try{return await new Promise((res,rej)=>{const tx=db.transaction('rec',mode),q=fn(tx.objectStore('rec'));tx.oncomplete=()=>res(q.result);tx.onerror=tx.onabort=()=>rej(tx.error)})}finally{db.close()}}
 const recs=new Set(); // 녹음된 글
-const recCount=()=>WORDS.filter(t=>recs.has(t)).length;
-const showRecCnt=()=>{$('recCnt').textContent=`(${recCount()}/${WORDS.length})`};
+let mine=[]; // 직접 쓴 글 {t:글, k:주제}
+try{
+  // 없어진 주제에 직접 쓴 글은 '나를 응원할 때'로 옮겨서 남겨 둬요
+  mine=JSON.parse(store.get('mine','[]')).filter(x=>x&&typeof x.t==='string').map(x=>TOPICS.some(p=>p.k===x.k)?x:{...x,k:'cheer'})}catch{mine=[]}
+let LINES=[];
+const build=()=>{LINES=TOPICS.flatMap(p=>[...p.w.map(t=>({t,k:p.k})),...mine.filter(x=>x.k===p.k).map(x=>({t:x.t,k:x.k,mine:true}))])};
+build();
+const recCount=(a=LINES)=>a.filter(x=>recs.has(x.t)).length;
+const showRecCnt=()=>{$('recCnt').textContent=`(${recCount()}/${LINES.length})`};
 showRecCnt();
-recDo('readonly',o=>o.getAllKeys()).then(k=>{k.forEach(t=>recs.add(t));bag=[];showRecCnt()}).catch(()=>{});
+recDo('readonly',o=>o.getAllKeys()).then(k=>{k.forEach(t=>recs.add(t));showRecCnt()}).catch(()=>{});
 const actx=()=>{if(!ac||ac.state==='closed')ac=new (window.AudioContext||window.webkitAudioContext)();return ac};
 // 앞뒤 빈 소리를 빼고, 작게 녹음돼도 잘 들리게 소리 크기를 맞춰요
 async function decode(data){
@@ -459,7 +556,7 @@ async function playBuf(c){
   });
 }
 // 녹음이 있으면 녹음으로, 없거나 틀지 못하면 휴대폰 목소리로 들려줘요
-const sayMind=(i,intro)=>{const my=talk,t=WORDS[i];return chain=chain.then(async()=>{
+const sayMind=(x,intro)=>{const my=talk,t=x.t;return chain=chain.then(async()=>{
   if(my!==talk)return;
   if($('recUse').value!=='off'&&recs.has(t)){
     try{
@@ -474,73 +571,144 @@ const sayMind=(i,intro)=>{const my=talk,t=WORDS[i];return chain=chain.then(async
   }
   return sayNow((intro?'오늘의 마음위로예요. ':'')+t,true,my);
 })};
-let recI=0,rec=null,recBusy=false,recTick=0,delArm=false;
+let recK=TOPICS[0].k,recI=0,rec=null,recBusy=false,recTick=0,delArm=false;
 const recInfo=t=>{$('recInfo').textContent=t};
+const recList=()=>LINES.filter(x=>x.k===recK);
+function showTopics(){
+  $('recTopics').hidden=$('recTitle').hidden=false;$('recOne').hidden=$('recBack').hidden=true;
+  const box=$('recTopics');box.textContent='';let g='',grid;
+  TOPICS.forEach(p=>{
+    if(p.g!==g){g=p.g;const h=document.createElement('div');h.className='tg';h.textContent=g;grid=document.createElement('div');grid.className='tgrid';box.append(h,grid)}
+    const L=LINES.filter(x=>x.k===p.k),n=recCount(L),b=document.createElement('button'),sm=document.createElement('small');
+    b.textContent=p.n;sm.textContent=n===L.length?`✓ 모두 녹음 ${n}/${L.length}`:`녹음 ${n}/${L.length}`;b.classList.toggle('full',n===L.length);
+    b.append(sm);b.onclick=()=>openTopic(p.k);grid.append(b);
+  });
+  const left=LINES.length-recCount();$('recGoOn').hidden=!left;
+  if(left){const p=TOPICS.find(p=>p.k===nextTopic()),sm=document.createElement('small');$('recGoOn').textContent='● 이어서 녹음하기';sm.textContent=`${p.n}부터 · 남은 글 ${left}개`;$('recGoOn').append(sm)}
+  showRecCnt();
+}
+// 녹음하다 만 주제가 먼저, 없으면 아직 안 한 첫 주제
+function nextTopic(){
+  const st=TOPICS.map(p=>{const L=LINES.filter(x=>x.k===p.k);return{k:p.k,n:recCount(L),all:L.length}}).filter(x=>x.n<x.all);
+  return (st.find(x=>x.n)||st[0]||{}).k;
+}
+function openTopic(k){
+  recK=k;const n=recList().findIndex(x=>!recs.has(x.t));recI=n<0?0:n;
+  $('recTopics').hidden=$('recTitle').hidden=$('recGoOn').hidden=true;$('recOne').hidden=$('recBack').hidden=false;
+  recInfo(n<0?'이 주제는 모두 녹음하셨어요!':'');showRec();$('recSheet').querySelector('.panel').scrollTop=0;
+}
+function backTopics(){dropRec();hush();showTopics()}
 function showRec(){
-  const t=WORDS[recI],has=recs.has(t),on=!!rec;
-  $('recNo').textContent=`${recI+1}번째 글 · 녹음 ${recCount()}/${WORDS.length}`;
-  $('recState').textContent=has?'✓ 녹음됨':'아직 없음';$('recState').className=has?'ok':'';
+  const L=recList(),x=L[recI],t=x.t,has=recs.has(t),on=!!rec;
+  $('recNo').textContent=`${TOPICS.find(p=>p.k===recK).n} · ${recI+1}/${L.length}`;
+  $('recState').textContent=(x.mine?'내 글 · ':'')+(has?'✓ 녹음됨':'녹음 전');$('recState').className=has?'ok':'';
   $('recText').textContent=t;$('recCard').classList.toggle('on',on);$('recBtn').classList.toggle('on',on);
-  $('recBtn').textContent=on?'■ 녹음 멈추기':has?'● 다시 녹음':'● 녹음 시작';
+  $('recBtn').textContent=on?(rec.next?'다 읽었어요 · 다음 글 ▶':'다 읽었어요 · 저장'):has?'● 이 글 다시 녹음':'● 녹음 시작';
   $('recBtn').disabled=recBusy;
   $('recPlay').disabled=$('recDel').disabled=!has||on||recBusy;
-  $('recPrev').disabled=$('recNext').disabled=on||recBusy;
+  $('recOnRow').hidden=!on;$('recIdle').hidden=on;$('recMore').hidden=on||recBusy||recCount(L)<L.length||!nextTopic();
+  $('recPrev').disabled=$('recNext').disabled=$('mineAdd').disabled=on||recBusy;$('mineEdit').disabled=!x.mine||on||recBusy;
   delArm=false;$('recDel').textContent='녹음 지우기';showRecCnt();
 }
 function openRec(){
   if(driving){hush();say('녹음은 운전을 마친 뒤에 해 주세요.');$('set').classList.remove('open');return}
   hush();pause();
-  const n=WORDS.findIndex(t=>!recs.has(t));recI=n<0?0:n;
-  recInfo(n<0?'모두 녹음하셨어요. 정말 수고 많으셨어요!':'');showRec();$('recSheet').classList.add('open');
+  showTopics();$('recSheet').classList.add('open');
 }
-function dropRec(){if(rec){rec.cancel=true;rec.stop()}}
+let recSt=null; // 이어서 녹음하는 동안 켜 두는 마이크
+const micOff=()=>{if(recSt){recSt.getTracks().forEach(t=>t.stop());recSt=null}};
+const recSeen=()=>$('recSheet').classList.contains('open')&&!$('recOne').hidden&&!document.hidden;
+function dropRec(redo){if(rec&&rec.state==='recording'){rec.cancel=true;rec.redo=redo===true;rec.stop()}}
 function closeRec(){dropRec();hush();$('recSheet').classList.remove('open')}
 async function startRec(){
   if(!navigator.mediaDevices||!window.MediaRecorder){recInfo('이 브라우저에서는 녹음할 수 없어요. 크롬에서 열어 주세요.');return}
-  hush();recBusy=true;recInfo('마이크를 준비하고 있어요…');showRec();
-  let st;
-  try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}
+  hush();recBusy=true;if(!recSt)recInfo('마이크를 준비하고 있어요…');showRec();
+  const k0=recK;
+  try{if(!recSt||!recSt.active)recSt=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}
   catch(e){recBusy=false;showRec();recInfo(e&&e.name==='NotAllowedError'?'마이크가 막혀 있어요. 크롬의 사이트 설정에서 마이크를 허용해 주세요.':'마이크를 켜지 못했어요. 다른 앱이 쓰고 있는지 확인해 주세요.');return}
-  const off=()=>st.getTracks().forEach(t=>t.stop());
-  if(!$('recSheet').classList.contains('open')||document.hidden){off();recBusy=false;showRec();recInfo('');return}
+  if(!recSeen()||recK!==k0){micOff();recBusy=false;showRec();recInfo('');return}
   try{
     const type=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(x=>MediaRecorder.isTypeSupported(x));
-    const m=new MediaRecorder(st,{...(type?{mimeType:type}:{}),audioBitsPerSecond:96000}),bits=[],text=WORDS[recI];
+    const m=new MediaRecorder(recSt,{...(type?{mimeType:type}:{}),audioBitsPerSecond:96000}),bits=[],text=recList()[recI].t;
+    m.next=!recs.has(text); // 처음 녹음하는 글이면 저장한 뒤 다음 글로 이어가요
     m.ondataavailable=e=>{if(e.data.size)bits.push(e.data)};
     m.onstop=async()=>{
-      off();clearInterval(recTick);rec=null;
-      if(m.failed||m.cancel){recBusy=false;showRec();recInfo('녹음을 그만두었어요. 저장하지 않았어요.');return}
+      clearInterval(recTick);rec=null;
+      if(m.failed||m.cancel){recBusy=false;if(m.redo&&!m.failed&&recSeen()){startRec();return}micOff();showRec();recInfo('녹음을 멈췄어요. 읽던 글은 저장하지 않았어요.');return}
       recBusy=true;showRec();recInfo('저장하는 중이에요…');
-      let msg;
+      let msg,saved=false;
       try{
         const data=await new Blob(bits,{type:m.mimeType}).arrayBuffer(),c=await decode(data);
         if(c.peak<.01||c.len<.6)msg='소리가 잘 들리지 않았어요. 조금 더 크게 다시 녹음해 주세요.';
-        else{await recDo('readwrite',o=>o.put({text,type:m.mimeType,data}));recs.add(text);bag=[];
+        else{await recDo('readwrite',o=>o.put({text,type:m.mimeType,data}));recs.add(text);saved=true;
           try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
-          msg=recCount()===WORDS.length?'저장했어요. 모두 녹음하셨어요!':'저장했어요. 들어보고, 다음 글로 가세요.'}
+          msg=recCount(recList())===recList().length?'저장했어요. 이 주제는 모두 녹음하셨어요!':'저장했어요.'}
       }catch(e){msg=e&&e.name==='QuotaExceededError'?'저장 공간이 모자라 저장하지 못했어요.':'저장하지 못했어요. 다시 녹음해 주세요.'}
-      recBusy=false;showRec();recInfo(msg);
+      recBusy=false;
+      if(saved&&m.next&&recSeen()&&recK===k0){
+        const L=recList(),n=L.map((_,i)=>(recI+1+i)%L.length).find(i=>!recs.has(L[i].t));
+        if(n!==undefined){recI=n;startRec();return}
+      }
+      micOff();showRec();recInfo(msg);
     };
     m.onerror=()=>{m.failed=true;if(m.state!=='inactive')m.stop()};
     m.start();rec=m;
-    const t1=Date.now(),show=()=>{const n=Math.floor((Date.now()-t1)/1000);recInfo(`녹음 중 ${n}초 · 다 읽으면 멈추기를 누르세요`);if(n>=60&&m.state==='recording')m.stop()};
+    const t1=Date.now(),show=()=>{const n=Math.floor((Date.now()-t1)/1000);recInfo(`● 녹음 중 ${n}초 · 화면의 글을 읽어 주세요`);if(n>=60&&m.state==='recording'){m.next=false;m.stop()}};
     recBusy=false;showRec();show();recTick=setInterval(show,500);
-  }catch{off();rec=null;recBusy=false;showRec();recInfo('녹음을 시작하지 못했어요. 다시 눌러 주세요.')}
+  }catch{micOff();rec=null;recBusy=false;showRec();recInfo('녹음을 시작하지 못했어요. 다시 눌러 주세요.')}
 }
 $('recBtn').onclick=()=>{if(rec){if(rec.state==='recording')rec.stop()}else startRec()};
 $('recPlay').onclick=async()=>{
-  hush();const t=WORDS[recI],my=talk;recInfo('');
+  hush();const t=recList()[recI].t,my=talk;recInfo('');
   try{const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);if(my!==talk)return;if(!await playBuf(c))throw 0}catch{if(my===talk)recInfo('소리를 틀지 못했어요. 한 번 더 눌러 주세요.')}
 };
 $('recDel').onclick=async()=>{
   if(!delArm){delArm=true;$('recDel').textContent='정말 지울까요?';return}
-  hush();const t=WORDS[recI];
-  try{await recDo('readwrite',o=>o.delete(t));recs.delete(t);bag=[];showRec();recInfo('이 글의 녹음을 지웠어요.')}catch{showRec();recInfo('지우지 못했어요.')}
+  hush();const t=recList()[recI].t;
+  try{await recDo('readwrite',o=>o.delete(t));recs.delete(t);showRec();recInfo('이 글의 녹음을 지웠어요.')}catch{showRec();recInfo('지우지 못했어요.')}
 };
-const recGo=d=>{hush();recI=(recI+d+WORDS.length)%WORDS.length;recInfo('');showRec()};
+const recGo=d=>{hush();const n=recList().length;recI=(recI+d+n)%n;recInfo('');showRec()};
 $('recPrev').onclick=()=>recGo(-1);$('recNext').onclick=()=>recGo(1);
 $('recOpen').onclick=openRec;$('recClose').onclick=closeRec;
-$('recUse').addEventListener('change',()=>{bag=[]});
+$('recBack').onclick=backTopics;
+$('recGoOn').onclick=$('recMore').onclick=()=>{hush();openTopic(nextTopic())};
+$('recRedo').onclick=()=>dropRec(true);$('recStop').onclick=()=>dropRec();
+$('recEtc').onclick=()=>{const h=$('recEtcBox').hidden=!$('recEtcBox').hidden;$('recEtc').setAttribute('aria-expanded',!h);$('recEtc').textContent=`글 추가·고치기·지우기 ${h?'▾':'▴'}`;if(!h)$('recEtcBox').scrollIntoView({block:'nearest'})};
+// 직접 쓴 글 더하기·고치기·지우기
+TOPICS.forEach(p=>$('mineTopic').add(new Option(`${p.g} · ${p.n}`,p.k)));
+let editT=null,mineArm=false,mineBusy=false;
+function openMine(edit){
+  hush();const x=recList()[recI];editT=edit?x.t:null;mineArm=false;
+  $('mineTitle').textContent=edit?'내 글 고치기':'내 글 추가';$('mineTopic').value=recK;$('mineTxt').value=edit?x.t:'';
+  $('mineInfo').textContent=edit&&recs.has(x.t)?'고쳐도 녹음은 남아요. 내용이 바뀌면 다시 녹음해 주세요.':'';
+  $('mineDel').textContent='글 지우기';$('mineDel').hidden=!edit;$('mineSheet').classList.add('open');
+}
+const closeMine=()=>$('mineSheet').classList.remove('open');
+const putMine=a=>{try{localStorage.setItem('dc_mine',JSON.stringify(a))}catch{return false}mine=a;build();return true};
+$('mineAdd').onclick=()=>openMine(false);$('mineEdit').onclick=()=>openMine(true);$('mineCancel').onclick=closeMine;
+$('mineSave').onclick=async()=>{
+  if(mineBusy)return;
+  const t=$('mineTxt').value.replace(/\s+/g,' ').trim(),k=$('mineTopic').value,say2=m=>{$('mineInfo').textContent=m};
+  if(!/[\p{L}\p{N}]/u.test(t)){say2('들려줄 글을 적어 주세요.');return}
+  if(t!==editT&&LINES.some(x=>x.t===t)){say2('똑같은 글이 이미 있어요.');return}
+  mineBusy=true;
+  try{
+    const moved=editT!==null&&editT!==t&&recs.has(editT);
+    if(moved){const o=await recDo('readonly',q=>q.get(editT));await recDo('readwrite',q=>q.put({...o,text:t}))}
+    if(!putMine(editT===null?[...mine,{t,k}]:mine.map(x=>x.t===editT?{t,k}:x)))throw 0;
+    if(moved){recs.add(t);recs.delete(editT);recDo('readwrite',q=>q.delete(editT)).catch(()=>{})}
+    recK=k;recI=recList().findIndex(x=>x.t===t);closeMine();showRec();
+    recInfo(editT===null?'글을 더했어요. 이제 녹음해 보세요.':'글을 고쳤어요.');
+  }catch{say2('저장하지 못했어요. 다시 눌러 주세요.')}
+  mineBusy=false;
+};
+$('mineDel').onclick=async()=>{
+  if(mineBusy)return;
+  if(!mineArm){mineArm=true;$('mineDel').textContent='정말 지울까요?';$('mineInfo').textContent='글과 녹음이 함께 지워져요.';return}
+  const t=editT;if(!putMine(mine.filter(x=>x.t!==t))){$('mineInfo').textContent='지우지 못했어요.';return}
+  recs.delete(t);recDo('readwrite',q=>q.delete(t)).catch(()=>{});
+  recI=Math.min(recI,recList().length-1);closeMine();showRec();recInfo('글을 지웠어요.');
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)dropRec()});
 
 // ---- 음악 ----
@@ -707,7 +875,7 @@ async function weatherText(){
     const [lat,lon,name]=await where();
     const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`);
     const d=await r.json();
-    const t=Math.round(d.current.temperature_2m),code=d.current.weather_code,desc=WX(code);
+    const t=Math.round(d.current.temperature_2m),code=d.current.weather_code,desc=WX(code);wxNow={code,at:Date.now()};
     const mx=Math.round(d.daily.temperature_2m_max[0]),mn=Math.round(d.daily.temperature_2m_min[0]),pp=d.daily.precipitation_probability_max[0]??0;
     $('wxTemp').textContent=t+'°';$('wxDesc').textContent=`${name.replace('지금 계신 곳','현재 위치')} · ${desc}`;
     $('wxMore').textContent=`최고 ${mx}° 최저 ${mn}° · 비 올 확률 ${pp}%`;
@@ -759,17 +927,29 @@ showGas();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')showGas()});
 
 // ---- 주행 ----
-let driving=false,t0=0,nextWord=0,nextWx=0,nextRest=0,tick=null,lock=null,lastWord=-1;
+let driving=false,t0=0,nextWord=0,nextWx=0,nextRest=0,tick=null,lock=null;
 const mins=()=>+$('every').value;
-const todayIdx=()=>{const d=new Date();return (d.getFullYear()*372+d.getMonth()*31+d.getDate())%WORDS.length};
-// '내가 녹음한 글만'을 고르면 녹음한 글 중에서만 골라요 (하나도 없으면 전체)
-const pool=()=>{const all=WORDS.map((_,i)=>i),mine=all.filter(i=>recs.has(WORDS[i]));return $('recUse').value==='only'&&mine.length?mine:all};
-const today=()=>{const p=pool(),i=todayIdx();return lastWord=p.includes(i)?i:p[i%p.length]};
-// 모든 글을 한 번씩 들려준 뒤에 다시 섞어요
-const word=()=>{
-  if(!bag.length){const p=pool();bag=p.length>1?p.filter(i=>i!==lastWord):p;for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
-  return lastWord=bag.pop();
-};
+// 지금 시간·날씨·운전 시간에 맞는 주제. 여기 있는 주제는 맞을 때만 나오고, 나머지 주제는 언제나 섞여 나와요
+const ONLY=['morning','noon','evening','night','rain','snow','clear','long'];
+let wxNow=null; // 마지막으로 확인한 날씨
+function fitTopics(){
+  const h=new Date().getHours(),a=[h<5||h>=22?'night':h<11?'morning':h<17?'noon':'evening'];
+  if(wxNow&&Date.now()-wxNow.at<9e6){const c=wxNow.code;
+    if(c>=71&&c<=77||c===85||c===86)a.push('snow');else if(c>=51)a.push('rain');else if(c<=2&&h>=7&&h<18)a.push('clear')}
+  if(driving&&Date.now()-t0>=54e5)a.push('long');
+  return a;
+}
+const heard=new Set();let lastT='',turn=0; // 모든 글을 한 번씩 들려준 뒤에 다시 시작해요
+function word(first){
+  const mineOnly=LINES.filter(x=>recs.has(x.t)),base=$('recUse').value==='only'&&mineOnly.length?mineOnly:LINES,now=fitTopics();
+  let ok=base.filter(x=>!ONLY.includes(x.k)||now.includes(x.k));if(!ok.length)ok=base;
+  let a=ok.filter(x=>!heard.has(x.t));
+  if(!a.length){ok.forEach(x=>heard.delete(x.t));a=ok.length>1?ok.filter(x=>x.t!==lastT):ok}
+  if(first)turn=0;
+  // 지금에 맞는 글과 다른 주제의 글을 번갈아 들려줘요
+  const fit=a.filter(x=>now.includes(x.k)),etc=a.filter(x=>!now.includes(x.k)),want=turn++%2?etc:fit,p=want.length?want:a;
+  const x=p[Math.floor(Math.random()*p.length)];heard.add(x.t);lastT=x.t;return x;
+}
 const fmt=ms=>{const s=Math.floor(ms/1000);return `${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
 function greet(){const h=new Date().getHours();return h<5?'늦은 시간까지 수고 많으세요.':h<11?'좋은 아침이에요.':h<14?'점심 잘 챙겨 드셨나요?':h<18?'좋은 오후예요.':h<22?'오늘 하루도 수고 많으셨어요.':'늦은 밤이네요. 졸음 조심하세요.'}
 async function keepAwake(){try{lock=await navigator.wakeLock.request('screen');$('wake').textContent='화면 켜짐 유지';lock.addEventListener('release',()=>{$('wake').textContent=driving?'화면 꺼짐 주의':'대기 중'})}catch{$('wake').textContent='화면을 켜 두세요'}}
@@ -786,7 +966,7 @@ async function start(){
   await sayWeather();
   if(!driving)return;
   showGas();const gt=gasText();if(gt)say(gt);
-  sayMind(today(),true);
+  sayMind(word(true),true);
   chain.then(()=>{if(driving)play()});
   tick=setInterval(()=>{
     const n=Date.now();$('clock').textContent=fmt(n-t0);
@@ -838,7 +1018,7 @@ $('byeExit').onclick=()=>{
 let backWatch=null;
 function guardBack(){
   if(leaving||backWatch||!('CloseWatcher' in window))return;
-  try{backWatch=new CloseWatcher();backWatch.onclose=()=>{backWatch=null;if($('recSheet').classList.contains('open'))closeRec();else askExit()}}catch{backWatch=null}
+  try{backWatch=new CloseWatcher();backWatch.onclose=()=>{backWatch=null;if($('mineSheet').classList.contains('open'))closeMine();else if($('recSheet').classList.contains('open')){if($('recOne').hidden)closeRec();else backTopics()}else askExit()}}catch{backWatch=null}
 }
 guardBack();document.addEventListener('click',guardBack);
 addEventListener('pagehide',()=>{if(driving){driving=false;clearInterval(tick);pause();try{speechSynthesis.cancel()}catch{}}});
