@@ -304,6 +304,10 @@ select{width:100%;min-height:46px;border-radius:12px;background:var(--bg);border
   <div class="row"><label for="recUse">마음코칭 목소리</label>
     <select id="recUse"><option value="mix">내 녹음 먼저 (없으면 휴대폰 목소리)</option><option value="only">내가 녹음한 글만 듣기</option><option value="off">휴대폰 목소리만</option></select>
     <button id="recOpen" class="pri">내 목소리로 녹음하기 <span id="recCnt"></span></button></div>
+  <div class="row"><label for="bgm">마음코칭 배경 음악 (고르면 바로 들려드려요)</label>
+    <select id="bgm"><option value="soft">잔잔한 소리</option><option value="off">배경 음악 없이</option></select>
+    <select id="bgmVol" aria-label="배경 음악 크기"><option value="0.5">배경 음악 작게</option><option value="1">배경 음악 보통</option><option value="1.8">배경 음악 크게</option></select>
+    <p class="note" style="margin:0">'내 음악'을 듣는 중에는 듣던 곡이 작아지면서 배경이 돼요.</p></div>
   <div class="row"><label for="city">날씨 지역</label>
     <select id="city">
       <option value="here">현재 위치 (GPS)</option>
@@ -456,7 +460,7 @@ const WX=c=>c===0?'맑음':c<=2?'구름 조금':c===3?'흐림':c<=48?'안개':c<
 
 // ---- 설정 저장 ----
 const store={get(k,d){try{return localStorage.getItem('dc_'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('dc_'+k,v)}catch{}}};
-for(const [id,d] of [['intro','on'],['recUse','mix'],['city','here'],['every','15'],['rate','1'],['vol','0.8']]){$(id).value=store.get(id,d);$(id).addEventListener('change',()=>store.set(id,$(id).value))}
+for(const [id,d] of [['intro','on'],['recUse','mix'],['bgmVol','1'],['city','here'],['every','15'],['rate','1'],['vol','0.8']]){$(id).value=store.get(id,d);$(id).addEventListener('change',()=>store.set(id,$(id).value))}
 
 const FS=[0.76,0.88,1,1.15,1.32],FSL=['아주 작게','더 작게','원래대로','조금 더 크게','아주 크게'];
 let fz=+store.get('fsz','2');if(!(fz>=0&&fz<=4))fz=2;
@@ -540,7 +544,7 @@ async function sayNow(text,soft,my){
 }
 const say=(t,soft)=>{const my=talk;return chain=chain.then(()=>my===talk?sayNow(t,soft,my):undefined)};
 const saySoft=t=>say(t,true);
-function hush(){talk++;try{speechSynthesis.cancel()}catch{}try{recSrc&&recSrc.stop()}catch{}if(ducked)duck(false);chain=Promise.resolve()}
+function hush(){talk++;try{speechSynthesis.cancel()}catch{}try{recSrc&&recSrc.stop()}catch{}bgStop(.06);if(ducked)duck(false);chain=Promise.resolve()}
 
 // ---- 마음코칭 내 목소리 녹음 ----
 // 곡 저장소는 건드리지 않고 따로 저장해요. 글 내용을 이름표로 써서, 글을 고치면 그 글만 다시 녹음하면 돼요
@@ -582,21 +586,83 @@ async function playBuf(c){
     s.onended=fin;tm=setTimeout(fin,c.len*1000+1500);s.start(0,c.from,c.len);
   });
 }
+// ---- 마음코칭 배경 음악 ----
+// 녹음에는 목소리만 담고, 들려줄 때 음악을 함께 틀어요. 그래서 음악을 바꿔도 다시 녹음하지 않아도 돼요
+let bg=null,bgEl=null,bgNode=null,bgCtx=null,bgUrl='',softBuf=null;
+// 앱이 직접 만드는 잔잔한 소리 (48초, 부드러운 화음과 작은 종소리)
+async function makeSoft(rate){
+  const L=48,o=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,L*rate,rate),lp=o.createBiquadFilter();
+  lp.type='lowpass';lp.frequency.value=1500;lp.connect(o.destination);
+  const note=(m,t,up,len,v,type)=>{const f=440*2**((m-69)/12);for(const d of [-3,3]){const q=o.createOscillator(),g=o.createGain();q.type=type;q.frequency.value=f;q.detune.value=d;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+up);g.gain.setValueAtTime(v,t+Math.max(up,len*.55));g.gain.linearRampToValueAtTime(0,t+len);q.connect(g);g.connect(lp);q.start(t);q.stop(t+len)}};
+  const ch=[[48,55,64,71],[45,52,60,67],[41,53,60,69],[43,50,59,64]],top=[[79,76],[76,72],[77,72],[74,71]];
+  for(let k=0;k<8;k++){const t=k*6,c=ch[k%4];c.forEach((m,i)=>note(m,t,1.6,Math.min(7.5,L-t),i?.05:.07,'triangle'));top[k%4].forEach((m,i)=>note(m,t+1.5+i*2,.03,2.4,.022,'sine'))}
+  return await o.startRendering();
+}
+async function bgStart(my){
+  let v=$('bgm').value;
+  if(v==='off'||(wantPlay&&canVol&&!audio.paused))return false; // 듣던 곡이 있으면 그 곡이 배경이 돼요
+  try{
+    const x=actx();
+    if(x.state!=='running')await Promise.race([x.resume().catch(()=>{}),wait(1200)]);
+    if(x.state!=='running'||my!==talk)return false;
+    const g=x.createGain(),vol=+$('bgmVol').value;g.gain.value=0;g.connect(x.destination);
+    const rise=(n,stop)=>{const t=x.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(n*vol,t+1.2);bg={x,g,stop};return true};
+    const sg=v==='any'?songs[Math.floor(Math.random()*songs.length)]:songs.find(q=>'song:'+q.id===v);
+    if(sg)try{
+      const d=await getData(sg.id);if(my!==talk)return false;
+      if(!bgEl||bgCtx!==x){bgEl=new Audio();bgEl.loop=true;bgNode=x.createMediaElementSource(bgEl);bgCtx=x}
+      if(bgUrl)URL.revokeObjectURL(bgUrl);
+      bgEl.src=bgUrl=URL.createObjectURL(new Blob([d.data],{type:sg.type||'audio/mpeg'}));
+      bgNode.disconnect();bgNode.connect(g);
+      await Promise.race([bgEl.play(),wait(4000).then(()=>{throw 0})]);
+      const src=bgUrl;
+      if(my!==talk){bgEl.pause();return false}
+      return rise(.14,()=>{if(bgUrl===src)bgEl.pause()});
+    }catch{if(bgEl)bgEl.pause();if(my!==talk)return false} // 곡을 틀 수 없으면 잔잔한 소리로
+    softBuf=softBuf||await makeSoft(x.sampleRate);
+    if(my!==talk)return false;
+    const n=x.createBufferSource();n.buffer=softBuf;n.loop=true;n.connect(g);n.start();
+    return rise(.5,()=>n.stop());
+  }catch{return false}
+}
+function bgStop(sec){
+  if(!bg)return;const {x,g,stop}=bg;bg=null;
+  try{const t=x.currentTime,v=g.gain.value;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(v,t);g.gain.linearRampToValueAtTime(0,t+sec)}catch{}
+  setTimeout(()=>{try{stop();g.disconnect()}catch{}},sec*1000+60);
+}
+// 배경 음악 고르기에 내 곡도 보여 줘요
+let bgSig='-';
+function fillBgm(){
+  const el=$('bgm'),sig=JSON.stringify(songs.map(q=>[q.id,q.name]));if(sig===bgSig)return;bgSig=sig;while(el.options.length>2)el.remove(2);
+  if(songs.length)el.add(new Option('내 곡 중에서 아무거나','any'));
+  songs.forEach((q,i)=>el.add(new Option(`내 곡 ${i+1}. ${q.name}`,'song:'+q.id)));
+  el.value=store.get('bgm','soft');if(el.selectedIndex<0)el.value='soft';
+}
+// 녹음한 글이 있으면 그 목소리로 미리 들려줘요
+const bgTry=()=>{hush();const x=$('recUse').value!=='off'&&LINES.find(q=>recs.has(q.t));sayMind(x||{t:'조금 늦어도 괜찮아요. 당신의 속도로 가면 돼요.'})};
+$('bgm').addEventListener('change',()=>{store.set('bgm',$('bgm').value);bgTry()});
+$('bgmVol').addEventListener('change',bgTry);
+
 // 녹음이 있으면 녹음으로, 없거나 틀지 못하면 휴대폰 목소리로 들려줘요
 const sayMind=(x,intro)=>{const my=talk,t=x.t;return chain=chain.then(async()=>{
   if(my!==talk)return;
+  const on=await bgStart(my);if(my!==talk)return;
   if($('recUse').value!=='off'&&recs.has(t)){
     try{
       const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);
       if(my!==talk)return;
-      $('msg').textContent=t;duck(true);await wait(400);
+      $('msg').textContent=t;duck(true);await wait(on?1500:400);
       if(my!==talk)return;
       const ok=await playBuf(c);
       if(my!==talk)return;
-      duck(false);if(ok)return;
+      duck(false);if(ok){bgStop(2.5);return}
     }catch{if(my!==talk)return}
   }
-  return sayNow((intro?'오늘의 마음위로예요. ':'')+t,true,my);
+  if(on)await wait(1100);
+  if(my!==talk)return;
+  await sayNow((intro?'오늘의 마음위로예요. ':'')+t,true,my);
+  if(my===talk)bgStop(2.5);
 })};
 let recK=TOPICS[0].k,recI=0,rec=null,recBusy=false,recTick=0,delArm=false;
 const recInfo=t=>{$('recInfo').textContent=t};
@@ -687,7 +753,7 @@ async function startRec(){
 $('recBtn').onclick=()=>{if(rec){if(rec.state==='recording')rec.stop()}else startRec()};
 $('recPlay').onclick=async()=>{
   hush();const t=recList()[recI].t,my=talk;recInfo('');
-  try{const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);if(my!==talk)return;if(!await playBuf(c))throw 0}catch{if(my===talk)recInfo('소리를 틀지 못했어요. 한 번 더 눌러 주세요.')}
+  try{const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);if(my!==talk)return;if(await bgStart(my))await wait(1500);if(my!==talk)return;if(!await playBuf(c))throw 0;if(my===talk)bgStop(2.5)}catch{if(my===talk)bgStop(.3);if(my===talk)recInfo('소리를 틀지 못했어요. 한 번 더 눌러 주세요.')}
 };
 $('recDel').onclick=async()=>{
   if(!delArm){delArm=true;$('recDel').textContent='정말 지울까요?';return}
@@ -845,6 +911,7 @@ function fill(ol){
   ol.textContent='';ol.appendChild(frag);
 }
 function renderList(){
+  fillBgm();
   fill($('list'));if($('songSheet').classList.contains('open'))fill($('listBig'));
   $('cnt').textContent=$('cnt2').textContent=songs.length;
   $('lh').hidden=!songs.length;
